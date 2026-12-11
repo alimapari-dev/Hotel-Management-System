@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { AuthBar, NavLinks, ReconnectingBanner } from "../components/AuthBar.jsx";
+import { useToast } from "../components/ToastProvider.jsx";
+import { api, getApiErrorMessage } from "../utils/api.js";
+import { useAuth } from "../utils/auth.jsx";
+import { useRoomSocket } from "../utils/useRoomSocket.js";
+
+export default function FrontDesk() {
+  const { role } = useAuth();
+  const { showSuccess, showError } = useToast();
+  const canManageStays = role === "admin" || role === "frontdesk";
+
+  const [rooms, setRooms] = useState([]);
+  const [stays, setStays] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [guestName, setGuestName] = useState("");
+  const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [checkingOutId, setCheckingOutId] = useState(null);
+  const [lastIssuedStay, setLastIssuedStay] = useState(null);
+
+  const loadData = useCallback(
+    async ({ silent = false } = {}) => {
+      try {
+        if (!silent) setLoading(true);
+        setError("");
+        const roomsReq = api.get("/api/rooms");
+        const staysReq = canManageStays
+          ? api.get("/api/stays")
+          : Promise.resolve({ data: [] });
+
+        const [roomsRes, staysRes] = await Promise.all([roomsReq, staysReq]);
+        const roomList = Array.isArray(roomsRes.data) ? roomsRes.data : [];
+        setRooms(roomList);
+        setStays(Array.isArray(staysRes.data) ? staysRes.data : []);
+
+        const firstReady = roomList.find((r) => r.status === "ready");
+        setSelectedRoomId((prev) =>
+          prev && roomList.some((r) => r._id === prev)
+            ? prev
+            : firstReady?._id || roomList[0]?._id || "",
+        );
+      } catch (err) {
+        const msg = getApiErrorMessage(err, "Could not load front desk data.");
+        setError(msg);
+        if (silent) showError(msg);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [canManageStays, showError],
+  );
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const { isReconnecting } = useRoomSocket({
+    onStatusChanged: ({ roomId, status }) => {
+      setRooms((prev) =>
+        prev.map((r) => (r._id === roomId ? { ...r, status } : r)),
+      );
+    },
+    onReconnect: async () => {
+      await loadData({ silent: true });
+      showSuccess("Reconnected. Front desk synced.");
+    },
+  });
+
+  async function handleCheckIn(event) {
+    event.preventDefault();
+    if (!canManageStays) {
+      showError("Sign in as frontdesk or admin to check in guests.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const { data } = await api.post("/api/stays/checkin", {
+        guestName: guestName.trim(),
+        roomId: selectedRoomId,
+      });
+      setLastIssuedStay(data.stay);
+      setStays((prev) => [data.stay, ...prev]);
+      setRooms((prev) =>
+        prev.map((r) => (r._id === data.room._id ? data.room : r)),
+      );
+      setGuestName("");
+      showSuccess(
+        `Checked in ${data.stay.guestName} to ${data.room.name} (Code: ${data.stay.accessCode}).`,
+      );
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Check-in failed."));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCheckOut(stayId) {
+    try {
+      setCheckingOutId(stayId);
+      const { data } = await api.post(`/api/stays/${stayId}/checkout`);
+      setStays((prev) =>
+        prev.map((s) => (s._id === stayId ? data.stay : s)),
+      );
+      if (data.room) {
+        setRooms((prev) =>
+          prev.map((r) => (r._id === data.room._id ? data.room : r)),
+        );
+      }
+      showSuccess(
+        `Checked out ${data.stay.guestName}. Room set to cleaning requested.`,
+      );
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Check-out failed."));
+    } finally {
+      setCheckingOutId(null);
+    }
+  }
+
+  const readyRooms = rooms.filter((room) => room.status === "ready");
+  const activeStays = stays.filter((stay) => stay.active);
+
+  return (
+    <div className="page-shell">
+      <ReconnectingBanner isReconnecting={isReconnecting} />
+
+      <div className="page-container">
+        <header className="page-header">
+          <div>
+            <h1>Front Desk — Check-In & Check-Out</h1>
+            <p className="page-subtitle">
+              Allot ready rooms, issue 6-character guest access codes, and check guests out.
+            </p>
+          </div>
+          <div className="header-actions">
+            <NavLinks dark />
+            <AuthBar />
+          </div>
+        </header>
+
+        {!canManageStays && (
+          <div className="editor-error-banner" role="alert">
+            Sign in as frontdesk or admin to manage guest stays.{" "}
+            <Link to="/login">Sign in</Link>
+          </div>
+        )}
+
+        {error && (
+          <div className="editor-error-banner" role="alert">
+            {error}
+          </div>
+        )}
+
+        <form className="panel-card form-grid" onSubmit={handleCheckIn}>
+          <h2>Check In Guest</h2>
+          <div className="form-fields-row">
+            <label className="form-field">
+              <span>Guest Name</span>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Alex Rivera"
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+              />
+            </label>
+
+            <label className="form-field">
+              <span>Room ({readyRooms.length} ready)</span>
+              <select
+                value={selectedRoomId}
+                onChange={(e) => setSelectedRoomId(e.target.value)}
+              >
+                {rooms.map((room) => (
+                  <option key={room._id} value={room._id}>
+                    {room.name} (Floor {room.floor}) — {room.status.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="form-actions">
+            <button
+              type="submit"
+              className="status-nav-link"
+              disabled={!canManageStays || submitting || !selectedRoomId}
+            >
+              {submitting ? "Checking in…" : "Check In"}
+            </button>
+          </div>
+
+          {lastIssuedStay && (
+            <div className="access-code-callout" role="status">
+              Guest <strong>{lastIssuedStay.guestName}</strong> checked into{" "}
+              <strong>{lastIssuedStay.room?.name}</strong> · Access Code:{" "}
+              <code className="access-code-pill">{lastIssuedStay.accessCode}</code>
+            </div>
+          )}
+        </form>
+
+        {loading ? (
+          <p className="rooms-empty">Loading stays…</p>
+        ) : (
+          <div className="panel-card">
+            <h2>Active Stays ({activeStays.length})</h2>
+            {activeStays.length === 0 ? (
+              <p className="page-subtitle">No guests currently checked in.</p>
+            ) : (
+              <div className="tasks-grid">
+                {activeStays.map((stay) => (
+                  <article key={stay._id} className="stay-card">
+                    <div>
+                      <h3 className="room-card-title">{stay.guestName}</h3>
+                      <div className="room-card-meta">
+                        {stay.room?.name || "Room"} · Checked in{" "}
+                        {new Date(stay.checkIn).toLocaleTimeString()}
+                      </div>
+                    </div>
+                    <div className="stay-card-right">
+                      <code className="access-code-pill">{stay.accessCode}</code>
+                      <button
+                        type="button"
+                        className="editor-btn editor-btn-danger"
+                        disabled={!canManageStays || checkingOutId === stay._id}
+                        onClick={() => handleCheckOut(stay._id)}
+                      >
+                        {checkingOutId === stay._id ? "Checking out…" : "Check Out"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

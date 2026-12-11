@@ -147,7 +147,7 @@
 | Path | Purpose |
 | :--- | :--- |
 | `client/package.json`, `client/package-lock.json` | ESM React + Vite app (`react@19.3.1`, `react-konva@19.3.2`, `konva@10.14.0`, `three@0.182.0`, `@react-three/fiber@9.8.2`, `@react-three/drei@10.7.9`, `earcut@3.2.4`, `pdfjs-dist@6.5.438`, `socket.io-client@4.8.4`, `axios@1.22.0`, `react-router-dom@7.18.7`, `vite@6.4.6`). |
-| `client/vite.config.js` | Vite dev server pinned to port `5173`. |
+| `client/vite.config.js` | Vite dev server pinned to port `3000`. |
 | `client/index.html` | HTML entry point. |
 | `client/src/main.jsx` | Mounts `ToastProvider`, `AuthProvider`, and `BrowserRouter` routes (`/`, `/login`, `/import`, `/map-editor`, `/super-admin`, `/dashboard`, `/rooms`, `/room-editor`, `/room-editor/:id`, `/room-3d`, `/room-3d/:id`, `/catalog`, `/tasks`, `/frontdesk`, `/guest`). |
 | `client/src/styles.css` | Styles for all pages, floor plan importer, Figma map editor, 3D HUD/rings/pulse animations, Super Admin table, toasts, and mobile breakpoints. |
@@ -179,7 +179,7 @@
 | Path | Purpose |
 | :--- | :--- |
 | `server/package.json`, `server/package-lock.json` | ESM Node 22+ Express server (`express@5.3.0`, `mongoose@8.24.13`, `cors@2.8.6`, `socket.io@4.8.4`, `bcrypt@6.0.0`, `jsonwebtoken@9.0.3`, `multer@2.5.0`, `sharp@0.35.6`, `tesseract.js@7.0.0`). Scripts: `dev` (`--watch-path=src`), `start`, `seed`. |
-| `server/.env`, `server/.env.example` | `MONGODB_URI`, `PORT=5000`, `CLIENT_ORIGIN=http://localhost:5173`, `JWT_SECRET`, optional `GEMINI_API_KEY`. |
+| `server/.env`, `server/.env.example` | `MONGODB_URI`, `PORT=5000`, `CLIENT_ORIGIN=http://localhost:3000`, `JWT_SECRET`, optional `GEMINI_API_KEY`. |
 | `server/src/index.js` | Express + Socket.IO (scoped `kitchen` & `stay:<id>` rooms) + Mongoose bootstrap, route mounts (`/api/dining`, etc.), and 30s escalation interval. |
 | `server/src/seed.js` | Seeds 6 users (including `chef`), 20 catalog entries, 6 hotel rooms across 2 floors, Room 201 demo stay (`201VIP`), and today's Breakfast/Lunch/Dinner buffet menus. |
 | `server/src/services/floorplanAnalyzer.js` | Local `sharp` wall/room/corridor/doorway detection, Moore contour + RDP polygon extraction, `tesseract.js` OCR, optional Gemini Vision hook, and 2-floor sample generator. |
@@ -207,21 +207,15 @@
 
 1. **Seed the database** (safe to re-run anytime):
    ```powershell
-   cd server
    npm run seed
    ```
-2. **Start the backend** (Terminal 1):
+2. **Start both backend (`http://localhost:5000`) and frontend (`http://localhost:3000`) from the project root**:
    ```powershell
-   cd server
    npm run dev
    ```
-3. **Start the frontend** (Terminal 2):
-   ```powershell
-   cd client
-   npm run dev
-   ```
-4. **Run the Demo Checkpoint in Chrome**:
-   1. Open `http://localhost:5173/login` and click **admin** (`admin@hotel3d.local` / `password123`).
+   *(Or run `npm run dev` separately inside `server/` and `client/`.)*
+3. **Run the Demo Checkpoint in Chrome** (`http://localhost:3000`):
+   1. Open `http://localhost:3000/login` and click **admin** (`admin@hotel3d.local` / `password123`).
    2. Go to **Import Plan** (`/import`), click **Load 2-Floor Sample Plan** (or upload your own PDF/PNG/JPG and assign pages to floors), then click **Analyze & Detect Layout**.
    3. Notice the uncertain region flagged in amber on Floor 1 — enter a room label (e.g., `Room 105`), optionally link any detected room to an existing HMS room, and click **Generate & Open 2D Map Editor**.
    4. In `/map-editor`, pan/zoom, move a wall handle or resize a corner, tag a door/window, or rename a room while watching the **Live 3D Preview** update; click **Save Floor**.
@@ -231,8 +225,8 @@
    8. Open **Super Admin** (`/super-admin`), refresh the page, and verify both tickets appear with their issue topics, start times, resolution times, and total resolution durations, and filter by floor, room, topic, status, or date.
 
 5. **Run the Dining & Buffet Preorders Demo (Two Browser Windows)**:
-   1. **Window 1 (Chef)**: Open `http://localhost:5173/login`, click **chef** (`chef@hotel3d.local` / `password123`) to open `/kitchen`. Select the **DINNER** tab (seeded with all non-vegetarian mains) and click **Publish Menu**.
-   2. **Window 2 (Guest in Room 201)**: Open `http://localhost:5173/dining` (or `/guest` → **Dining**), enter stay access code `201VIP`, switch to the **Dinner** tab, and toggle **Vegetarian only** — notice no buffet dishes match and **Request a Custom Vegetarian Meal** appears.
+   1. **Window 1 (Chef)**: Open `http://localhost:3000/login`, click **chef** (`chef@hotel3d.local` / `password123`) to open `/kitchen`. Select the **DINNER** tab (seeded with all non-vegetarian mains) and click **Publish Menu**.
+   2. **Window 2 (Guest in Room 201)**: Open `http://localhost:3000/dining` (or `/guest` → **Dining**), enter stay access code `201VIP`, switch to the **Dinner** tab, and toggle **Vegetarian only** — notice no buffet dishes match and **Request a Custom Vegetarian Meal** appears.
    3. Under **Preorder a Meal → Custom Request**, type `Paneer and rice`, set **Servings** to `2`, pick `7:30 PM`, and click **Send Preorder**. It appears under **My Preorders** as **Pending**.
    4. **Window 1 (Kitchen)**: Watch the order arrive live in the Dinner queue. Click **Confirm**, then **Mark Preparing**, then **Mark Ready**.
    5. **Window 2 (Guest)**: Watch the status update in real time from `pending` → `confirmed` → `preparing` → `ready` without refreshing, showing `Confirmed: 7:30 PM`.

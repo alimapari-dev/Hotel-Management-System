@@ -17,10 +17,13 @@ import roomRoutes from "./routes/roomRoutes.js";
 import stayRoutes from "./routes/stayRoutes.js";
 
 const port = Number(process.env.PORT || 5000);
-const origin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+const origin = process.env.CLIENT_ORIGIN || "http://localhost:3000";
+const allowedOrigins = Array.from(
+  new Set([origin, "http://localhost:3000", "http://localhost:5173"]),
+);
 
 const app = express();
-app.use(cors({ origin }));
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: "15mb" }));
 app.use("/api", healthRoutes);
 app.use("/api/auth", authRoutes);
@@ -35,7 +38,7 @@ app.use("/api/dining", diningRoutes);
 
 const httpServer = createServer(app);
 // Socket.IO and Express use the same port.
-const io = new Server(httpServer, { cors: { origin } });
+const io = new Server(httpServer, { cors: { origin: allowedOrigins } });
 app.set("io", io);
 
 async function joinAuthorizedRooms(socket, token) {

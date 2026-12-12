@@ -6,6 +6,17 @@
 
 ---
 
+## Recent changes
+
+### 2026-12-12 — Vite 3D dependency pre-bundling (`117b6d0`)
+
+- Windows development reported `504 Outdated Optimize Dep` for `@react-three_drei.js` and a separate `404`.
+- `client/vite.config.js` now explicitly pre-bundles `@react-three/drei`, `@react-three/fiber`, and `three` at dev-server startup. Dependency versions and the lockfile were left as they were.
+- Verified on Linux with Node 24.24.0. The project-root `npm run build` passed, optimized 3D modules returned HTTP 200 on cold and cached starts, and Chromium loaded the `/room-3d`, `/map-editor`, and `/guest` page shells.
+- Windows verification is pending. From the project root, restart with `npm run dev`, reload `/room-3d`, and check that `@react-three_drei.js` returns HTTP 200 in DevTools. If the `404` persists, record its request URL separately.
+
+---
+
 ## 1. System Overview
 
 **Hotel 3D Operations Map** is a full-stack Hotel Management System (HMS) extension for importing architectural floor plans (PDF, PNG, JPG), automatically detecting walls/rooms/corridors/room numbers, editing the 2D hotel layout with Figma-style controls, rendering the multi-floor hotel in interactive 3D, tracking live room statuses and issue timers in real time over Socket.IO, managing guest stays, and reviewing all active and completed tickets in a Super Admin view.
@@ -147,7 +158,7 @@
 | Path | Purpose |
 | :--- | :--- |
 | `client/package.json`, `client/package-lock.json` | ESM React + Vite app (`react@19.3.1`, `react-konva@19.3.2`, `konva@10.14.0`, `three@0.182.0`, `@react-three/fiber@9.8.2`, `@react-three/drei@10.7.9`, `earcut@3.2.4`, `pdfjs-dist@6.5.438`, `socket.io-client@4.8.4`, `axios@1.22.0`, `react-router-dom@7.18.7`, `vite@6.4.6`). |
-| `client/vite.config.js` | Vite dev server pinned to port `3000`. |
+| `client/vite.config.js` | Vite dev server pinned to port `3000` with explicit 3D dependency pre-bundling. |
 | `client/index.html` | HTML entry point. |
 | `client/src/main.jsx` | Mounts `ToastProvider`, `AuthProvider`, and `BrowserRouter` routes (`/`, `/login`, `/import`, `/map-editor`, `/super-admin`, `/dashboard`, `/rooms`, `/room-editor`, `/room-editor/:id`, `/room-3d`, `/room-3d/:id`, `/catalog`, `/tasks`, `/frontdesk`, `/guest`). |
 | `client/src/styles.css` | Styles for all pages, floor plan importer, Figma map editor, 3D HUD/rings/pulse animations, Super Admin table, toasts, and mobile breakpoints. |

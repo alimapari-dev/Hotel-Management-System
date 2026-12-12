@@ -8,6 +8,12 @@
 
 ## Recent changes
 
+### 2026-12-12 — Isolate homepage from page import failures
+
+- `client/src/main.jsx` loads each page on navigation. A failed import now offers refresh and home links.
+- In Chromium at `http://localhost:3000/`, simulating HTTP 504 for the optimized Drei module previously left home and login blank. With the change, both rendered and the 3D route showed recovery controls.
+- The production build passed. With normal module requests and the API offline, home, 3D map, map editor and guest screens rendered. Windows and database-backed flows remain unverified.
+
 ### 2026-12-12 — Vite 3D dependency pre-bundling (`117b6d0`)
 
 - Windows development reported `504 Outdated Optimize Dep` for `@react-three_drei.js` and a separate `404`.

@@ -12,6 +12,8 @@ const staySchema = new mongoose.Schema(
       ref: "Room",
       required: true,
     },
+    guestAccount: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    demoGuest: { type: Boolean, default: false },
     checkIn: {
       type: Date,
       default: Date.now,
@@ -34,7 +36,8 @@ const staySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-staySchema.index({ accessCode: 1, active: 1 });
+staySchema.index({ accessCode: 1 }, { unique: true, partialFilterExpression: { active: true } });
+staySchema.index({ room: 1 }, { unique: true, partialFilterExpression: { active: true } });
 
 const Stay = mongoose.model("Stay", staySchema);
 

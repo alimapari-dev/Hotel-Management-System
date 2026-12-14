@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { recordAudit, refreshOperationsSockets } from "../utils/permissions.js";
+import { recordActivity } from "../utils/activityFeed.js";
 import Issue from "../models/Issue.js";
 import User, { STAFF_AVAILABILITY, STAFF_DEPARTMENTS } from "../models/User.js";
 
@@ -16,7 +18,7 @@ export async function listStaff(req, res) {
 
     const [staff, issues] = await Promise.all([
       User.find(filter)
-        .select("name email role department availability active createdAt")
+        .select("name email role department availability active createdAt __v")
         .sort({ department: 1, name: 1 })
         .lean(),
       Issue.find().select("assignedTo status resolutionDurationMs").lean(),
@@ -60,29 +62,39 @@ export async function updateStaffAvailability(req, res) {
     if (!target) {
       return res.status(404).json({ error: "Staff member not found." });
     }
-    if (target.role === "super_admin") {
-      return res.status(403).json({ error: "Cannot modify Super Admin account." });
+    if (!["admin", "chef", "frontdesk", "housekeeping", "maintenance"].includes(target.role)) {
+      return res.status(403).json({ error: "Only operational staff accounts can be modified here." });
     }
     if (target.role === "admin" && req.user?.role !== "super_admin") {
       return res.status(403).json({ error: "Only Super Admin can modify Admin accounts." });
     }
 
-    if (
-      typeof req.body?.availability === "string" &&
-      STAFF_AVAILABILITY.includes(req.body.availability.trim())
-    ) {
-      target.availability = req.body.availability.trim();
+    const { availability, department, version } = req.body || {};
+    if ((availability !== undefined && !STAFF_AVAILABILITY.includes(availability)) ||
+      (department !== undefined && !STAFF_DEPARTMENTS.includes(department))) {
+      return res.status(400).json({ error: "Choose a valid availability and department." });
     }
-    if (
-      typeof req.body?.department === "string" &&
-      STAFF_DEPARTMENTS.includes(req.body.department.trim())
-    ) {
-      target.department = req.body.department.trim();
+    if (version !== undefined && version !== target.__v) {
+      return res.status(409).json({ error: "Staff details have changed. Reload and try again." });
     }
+    if (availability !== undefined) target.availability = availability;
+    const changedDepartment = department !== undefined && department !== target.department;
+    if (changedDepartment) target.department = department;
 
-    await target.save();
+    if (target.isModified()) {
+      await target.save();
+      const io = req.app.get("io");
+      if (changedDepartment) refreshOperationsSockets(io, "ops-user:" + target.id);
+      io?.to("ticket-managers").emit("staff:changed");
+      await Promise.all([
+        recordAudit({ req, actionType: "STAFF_AVAILABILITY_UPDATED", resourceType: "User", resourceId: target.id,
+          summary: "Staff availability or department updated", details: { availability: target.availability, department: target.department } }),
+        recordActivity(io, { type: "staff_updated", message: "Staff availability or department updated" }),
+      ]);
+    }
     return res.json({
       _id: target._id,
+      __v: target.__v,
       name: target.name,
       email: target.email,
       role: target.role,
@@ -91,6 +103,7 @@ export async function updateStaffAvailability(req, res) {
       active: target.active,
     });
   } catch (error) {
-    return res.status(500).json({ error: error.message || "Failed to update staff." });
+    if (error.name === "VersionError") return res.status(409).json({ error: "Staff details have changed. Reload and try again." });
+    return res.status(500).json({ error: "Failed to update staff." });
   }
 }

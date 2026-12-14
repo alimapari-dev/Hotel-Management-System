@@ -1,4 +1,5 @@
 import AuditLog from "../models/AuditLog.js";
+import RolePermission from "../models/RolePermission.js";
 
 export const ALL_PERMISSIONS = [
   "guest.own_stay.read",
@@ -119,6 +120,30 @@ export function isManagementRole(user) {
   return ["super_admin", "admin", "frontdesk", "housekeeping", "maintenance", "chef"].includes(
     user?.role,
   );
+}
+
+export async function operationsPermissions(user) {
+  if (user.role === "super_admin") return new Set(ALL_PERMISSIONS);
+  const configured = await RolePermission.findOne({ role: user.role }).select("permissions").lean();
+  return new Set(configured?.permissions ?? DEFAULT_ROLE_PERMISSIONS[user.role]?.permissions ?? []);
+}
+
+export function requireOperationsPermission(permission) {
+  return async (req, res, next) => {
+    try {
+      req.operationsPermissions ??= await operationsPermissions(req.user);
+      if (!req.operationsPermissions.has(permission)) return res.status(403).json({ error: "You do not have permission for this operation." });
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  };
+}
+
+export function refreshOperationsSockets(io, room) {
+  if (!io) return;
+  io.to(room).emit("ops:authorization_changed");
+  io.in(room).disconnectSockets(true);
 }
 
 export async function recordAudit({

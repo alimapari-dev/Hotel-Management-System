@@ -1,8 +1,12 @@
 import jwt from "jsonwebtoken";
 import Stay from "../models/Stay.js";
 import User from "../models/User.js";
+import { demoGuestEnabled } from "../utils/guestIdentity.js";
 
 export function getJwtSecret() {
+  if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET?.trim()) {
+    throw new Error("Set JWT_SECRET in production.");
+  }
   return process.env.JWT_SECRET || "hotel_3d_operations_dev_jwt_secret";
 }
 
@@ -14,7 +18,7 @@ export async function resolveUserFromToken(token) {
       _id: payload.stayId,
       active: true,
     }).lean();
-    if (!activeStay) {
+    if (!activeStay || (activeStay.demoGuest && !demoGuestEnabled())) {
       return { expiredStay: true, user: null };
     }
     return {
@@ -49,16 +53,7 @@ export async function resolveUserFromToken(token) {
     };
   }
 
-  return {
-    expiredStay: false,
-    user: {
-      id: payload.sub,
-      name: payload.name,
-      email: payload.email,
-      role: payload.role,
-      department: payload.department || "management",
-    },
-  };
+  return { expiredStay: true, user: null };
 }
 
 export async function optionalAuth(req, _res, next) {

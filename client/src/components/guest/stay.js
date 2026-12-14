@@ -3,14 +3,19 @@ import { useRoomSocket } from "../../utils/useRoomSocket.js";
 import { api, getApiErrorMessage, readStoredAuth } from "../../utils/api.js";
 import { useAuth } from "../../utils/auth.jsx";
 import { useToast } from "../ToastProvider.jsx";
-
 import { matchesStay, ownTickets } from "./scope.js";
+
+const paths = {
+  home: "/api/guest/my-room", food: "/api/dining/today", inbox: "/api/guest/notifications",
+};
 
 export function useStay() {
   const { user, logout, token } = useAuth();
-  const { showToast, showError } = useToast();
+  const { showError } = useToast();
   const [home, setHome] = useState(null);
   const [food, setFood] = useState(null);
+  const [inbox, setInbox] = useState(null);
+  const [mapRevision, setMapRevision] = useState(0);
   const [errors, setErrors] = useState({});
   const [offline, setOffline] = useState(!navigator.onLine);
   const pending = useRef({});
@@ -24,55 +29,42 @@ export function useStay() {
     showError("Your stay session has ended. Please sign in again.");
   }, [current, showError]);
 
-  const refresh = useCallback(
-    async (section) => {
-      if (!current()) return;
-      pending.current[section]?.abort();
-      const controller = new AbortController();
-      pending.current[section] = controller;
-      try {
-        const { data } = await api.get(section === "home" ? "/api/guest/my-room" : "/api/dining/today", {
-          signal: controller.signal,
+  const refresh = useCallback(async (section) => {
+    if (!current()) return;
+    pending.current[section]?.abort();
+    const controller = new AbortController();
+    pending.current[section] = controller;
+    try {
+      const { data } = await api.get(paths[section], { signal: controller.signal });
+      if (!current() || controller.signal.aborted) return;
+      if (section !== "inbox" && !matchesStay(data, user)) return expire();
+      if (section === "home") {
+        setHome({
+          guestName: data.stay.guestName, checkIn: data.stay.checkIn,
+          tickets: ownTickets(data, user), room: data.room, catalog: data.catalog,
         });
-        if (!current() || controller.signal.aborted) return;
-        if (!matchesStay(data, user)) return expire();
-        if (section === "home") {
-          const { guestName, checkIn, accessCode } = data.stay;
-          const tickets = ownTickets(data, user);
-          setHome({
-            guestName,
-            checkIn,
-            accessCode,
-            tickets,
-            room: data.room,
-            catalog: data.catalog.filter((c) => c.active),
-          });
-        } else {
-          setFood({
-            menus: data.menus,
-            orders: data.preorders.filter((o) => o.stay === user.stayId),
-            now: data.hotelNow,
-          });
-        }
-        setErrors((prev) => ({ ...prev, [section]: "" }));
-      } catch (err) {
-        if (!current() || controller.signal.aborted) return;
-        if ([401, 403].includes(err.response?.status)) return expire();
-        setErrors((prev) => ({
-          ...prev,
-          [section]: getApiErrorMessage(
-            err,
-            "Could not refresh " + (section === "home" ? "your stay." : "dining."),
-          ),
-        }));
+      } else if (section === "food") {
+        setFood({
+          menus: data.menus, orders: data.preorders.filter((order) => order.stay === user.stayId), now: data.hotelNow,
+        });
+      } else {
+        setInbox(data);
       }
-    },
-    [current, user, expire],
-  );
+      setErrors((prev) => ({ ...prev, [section]: "" }));
+    } catch (err) {
+      if (!current() || controller.signal.aborted) return;
+      if (err.response?.status === 401) return expire();
+      setErrors((prev) => ({ ...prev, [section]: getApiErrorMessage(err, "Could not refresh this section.") }));
+    }
+  }, [current, user, expire]);
+
   const sync = useCallback(() => {
     refresh("home");
     refresh("food");
+    refresh("inbox");
+    setMapRevision((version) => version + 1);
   }, [refresh]);
+
   useEffect(() => {
     session.current.alive = true;
     function online() {
@@ -92,50 +84,52 @@ export function useStay() {
     document.addEventListener("visibilitychange", visible);
     return () => {
       session.current.alive = false;
-      Object.values(pending.current).forEach((c) => c.abort());
+      Object.values(pending.current).forEach((controller) => controller.abort());
       clearInterval(id);
       window.removeEventListener("online", online);
       window.removeEventListener("offline", lost);
       document.removeEventListener("visibilitychange", visible);
     };
   }, [sync]);
-  function ticketChange(t) {
-    if (t.stay !== user.stayId || !current()) return;
-    refresh("home");
-    showToast("Request · " + t.status.replaceAll("_", " "));
+
+  function changed(section, payload) {
+    if (payload.stay !== user.stayId || !current()) return;
+    refresh(section);
+    refresh("inbox");
   }
-  function orderChange(o) {
-    if (o.stay !== user.stayId || !current()) return;
-    refresh("food");
-    showToast("Meal · " + o.status);
-  }
+
   const { isReconnecting } = useRoomSocket({
     onReconnect: sync,
-    onStatusChanged: (e) => {
-      if (e.roomId === user.roomId) refresh("home");
-    },
-    onIssueCreated: ticketChange,
-    onIssueUpdated: ticketChange,
-    onIssueEscalated: ticketChange,
-    onPreorderCreated: orderChange,
-    onPreorderUpdated: orderChange,
-    onDiningMenuUpdated: () => {
+    onSessionReady: sync,
+    onSessionEnded: expire,
+    onGuestMenuChanged: () => {
       refresh("food");
-      showToast("The kitchen updated today’s menu.");
+      refresh("inbox");
     },
+    onGuestMapChanged: () => setMapRevision((version) => version + 1),
+    onIssueCreated: (ticket) => changed("home", ticket),
+    onIssueUpdated: (ticket) => changed("home", ticket),
+    onPreorderCreated: (order) => changed("food", order),
+    onPreorderUpdated: (order) => changed("food", order),
   });
 
-  async function post(path, body, section) {
+  async function mutate(method, path, body, section) {
     if (!current()) return;
     try {
-      const res = await api.post(path, body);
+      const result = await api[method](path, body);
       if (!current()) return;
-      refresh(section);
-      return res;
+      await refresh(section);
+      if (section !== "inbox") refresh("inbox");
+      return result;
     } catch (err) {
       if (err.response?.status === 401) expire();
       else throw new Error(getApiErrorMessage(err, "Unable to send. Check your connection and try again."));
     }
   }
-  return { home, food, post, sync, errors, offline, isReconnecting };
+
+  return {
+    home, food, inbox, sync, errors, offline, isReconnecting, mapRevision,
+    post: (path, body, section) => mutate("post", path, body, section),
+    markRead: (id) => mutate("patch", "/api/guest/notifications/" + encodeURIComponent(id) + "/read", {}, "inbox"),
+  };
 }

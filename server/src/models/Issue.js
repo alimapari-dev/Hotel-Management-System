@@ -1,21 +1,36 @@
 import mongoose from "mongoose";
 import { ISSUE_SEVERITIES, RESPONSIBLE_TEAMS } from "./IssueCatalog.js";
 
-export const ISSUE_STATUSES = ["open", "assigned", "accepted", "in_progress", "resolved"];
+export const ISSUE_STATUSES = ["open", "assigned", "accepted", "on_the_way", "in_progress", "resolved"];
 
 const ticketHistorySchema = new mongoose.Schema(
   {
     status: { type: String, required: true, trim: true },
+    guestEventId: mongoose.Schema.Types.ObjectId,
     actorName: { type: String, default: "System", trim: true },
     actorRole: { type: String, default: "system", trim: true },
     note: { type: String, default: "", trim: true },
     timestamp: { type: Date, default: Date.now },
+    action: String,
+    durationMs: Number,
   },
   { _id: false },
 );
 
 const issueSchema = new mongoose.Schema(
   {
+    submissionKey: String,
+    submissionFingerprint: { type: String, select: false },
+    guestResolution: { type: String, default: "" },
+    slaTargetMinutes: { type: Number, min: 1 },
+    assignmentAcceptedAt: Date,
+    location: {
+      kind: { type: String, enum: ["room", "facility"] },
+      facilityId: mongoose.Schema.Types.ObjectId,
+      name: String,
+      floor: Number,
+      details: String,
+    },
     ticketCode: {
       type: String,
       trim: true,
@@ -24,7 +39,8 @@ const issueSchema = new mongoose.Schema(
     room: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Room",
-      required: true,
+      default: null,
+      required() { return this.location?.kind !== "facility"; },
     },
     stay: {
       type: mongoose.Schema.Types.ObjectId,
@@ -126,10 +142,7 @@ const issueSchema = new mongoose.Schema(
       type: [ticketHistorySchema],
       default: [],
     },
-    startedAt: {
-      type: Date,
-      default: Date.now,
-    },
+    startedAt: Date,
     resolvedAt: {
       type: Date,
       default: null,
@@ -139,8 +152,14 @@ const issueSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true,
+    toJSON: { transform: (_doc, value) => { delete value.submissionFingerprint; return value; } },
+  },
 );
+
+issueSchema.index({ stay: 1, createdAt: -1 });
+issueSchema.index({ status: 1, room: 1, createdAt: -1 });
+issueSchema.index({ stay: 1, submissionKey: 1 }, { unique: true, partialFilterExpression: { submissionKey: { $type: "string" } } });
 
 const Issue = mongoose.model("Issue", issueSchema);
 

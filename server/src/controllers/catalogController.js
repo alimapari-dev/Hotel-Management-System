@@ -50,6 +50,7 @@ export async function createCatalogItem(req, res) {
       responsibleTeam,
       timeLimitMinutes,
       active,
+      allowsCustomTitle: req.body?.allowsCustomTitle === true,
     });
     return res.status(201).json(created);
   } catch (error) {
@@ -92,6 +93,7 @@ export async function updateCatalogItem(req, res) {
     }
     updates.timeLimitMinutes = minutes;
   }
+  if (typeof req.body?.allowsCustomTitle === "boolean") updates.allowsCustomTitle = req.body.allowsCustomTitle;
   if (req.body?.active !== undefined) {
     updates.active = Boolean(req.body.active);
   }

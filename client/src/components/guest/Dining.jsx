@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowUpRight, Check } from "lucide-react";
 import { useToast } from "../ToastProvider.jsx";
 
 const diets = { all: "All dishes", veg: "Vegetarian", non_veg: "Non-vegetarian" };
-const services = ["breakfast", "lunch", "dinner"];
+import { submissionFor } from "./serviceAdapter.js";
+
+const serviceLabels = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", outside: "Outside service" };
 
 export function Dining(props) {
   const { food, errors } = props;
@@ -31,16 +33,16 @@ export function Dining(props) {
       ) : (
         <>
           <div className="lr-chips lr-tabs">
-            {services.map((s) => (
+            {Object.keys(serviceLabels).map((s) => (
               <button key={s} onClick={() => setService(s)} aria-pressed={current === s}>
-                {s}
+                {serviceLabels[s]}
               </button>
             ))}
           </div>
           {menu ? (
             <Menu key={menu._id} {...props} menu={menu} />
           ) : (
-            <p>The kitchen hasn’t published a {current} menu for today.</p>
+            <p>The kitchen hasn’t published a {serviceLabels[current].toLowerCase()} menu for today.</p>
           )}
         </>
       )}
@@ -53,30 +55,35 @@ function Menu({ food, menu, post, offline }) {
   const [selected, pick] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const attempt = useRef(null);
   const { showSuccess } = useToast();
   const navigate = useNavigate();
   const slots = menu.availableSlots.filter(
     (s) => s >= food.now.time && s >= menu.serviceStartTime && s <= menu.serviceEndTime,
   );
-  const closed = food.now.time > menu.preorderCutoffTime || !slots.length;
+  const beforeOpen = Boolean(menu.orderingStartTime && food.now.time < menu.orderingStartTime);
+  const windows = menu.orderingWindows || [];
+  const outsideWindow = windows.length > 0 && !windows.some(({ start, end }) => food.now.time >= start && food.now.time <= end);
+  const closed = beforeOpen || outsideWindow || food.now.time > menu.preorderCutoffTime || !slots.length;
   const dishes = menu.dishes.filter((d) => diet === "all" || d.dietary === diet);
-  const custom = selected === "custom";
+  const custom = menu.allowCustom && selected === "custom";
   const dish = dishes.find((d) => d._id === selected && d.available !== false);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
+    setError("");
     const inputs = Object.fromEntries(new FormData(e.currentTarget));
     try {
       const result = await post(
         "/api/dining/preorders",
-        {
+        submissionFor(attempt, {
           ...inputs,
           servings: Number(inputs.servings),
           date: menu.date,
           service: menu.service,
           requestType: custom ? "custom" : "dish",
           dishId: dish?._id || "",
-        },
+        }),
         "food",
       );
       if (result) {
@@ -143,24 +150,26 @@ function Menu({ food, menu, post, offline }) {
       <form className="lr-record" onSubmit={submit}>
         <h2>Preorder a meal</h2>
         <p>
-          Order by {menu.preorderCutoffTime} · Hotel time {food.now.time}
+          {windows.length ? "Order during " + windows.map(({ start, end }) => start + "–" + end).join(", ") :
+            (menu.orderingStartTime ? "Order from " + menu.orderingStartTime + " to " : "Order by ") + menu.preorderCutoffTime}
+          {" · Hotel time " + food.now.time}
         </p>
         {closed ? (
-          <p>Preorders for this service are closed.</p>
+          <p>{beforeOpen ? "Ordering opens at " + menu.orderingStartTime + "." : "Orders for this service are closed."}</p>
         ) : (
           <>
             <div className="lr-chips">
               <button type="button" aria-pressed={!custom} onClick={() => pick("")}>
                 Buffet dish
               </button>
-              <button type="button" aria-pressed={custom} onClick={() => pick("custom")}>
+              {menu.allowCustom && <button type="button" aria-pressed={custom} onClick={() => pick("custom")}>
                 Custom request
-              </button>
+              </button>}
             </div>
             {custom ? (
               <label>
-                Your meal request
-                <textarea required name="customRequestText" />
+                Dish and instructions. The kitchen will confirm availability and time.
+                <textarea required maxLength={1000} name="customRequestText" />
               </label>
             ) : (
               <p>{dish?.name || "Select a dish from the menu."}</p>
@@ -180,8 +189,12 @@ function Menu({ food, menu, post, offline }) {
               </label>
             </div>
             <label>
-              Dietary notes or allergies
-              <textarea name="dietaryNotes" />
+              Dietary preferences
+              <textarea name="dietaryNotes" maxLength={1000} />
+            </label>
+            <label>
+              Food allergies
+              <textarea name="allergyInfo" maxLength={1000} />
             </label>
             {error && <p role="alert">{error}</p>}
             <button className="lr-primary" disabled={busy || offline || (!custom && !dish)}>
@@ -197,10 +210,12 @@ function Menu({ food, menu, post, offline }) {
 export function Orders({ food, errors, post, offline }) {
   const [busy, setBusy] = useState(false);
   const { showSuccess, showError } = useToast();
-  async function respond(id, accept) {
+  async function respond(order, accept) {
     setBusy(true);
     try {
-      if (await post("/api/dining/preorders/" + id + "/respond", { accept }, "food"))
+      if (await post("/api/dining/preorders/" + order._id + "/respond", {
+        accept, suggestedTime: order.suggestedTime, suggestedAt: order.suggestedAt,
+      }, "food"))
         showSuccess(accept ? "Time accepted." : "Suggestion declined.");
     } catch (err) {
       showError(err.message);
@@ -224,7 +239,7 @@ export function Orders({ food, errors, post, offline }) {
       {food?.orders.map((o) => (
         <article className="lr-record" key={o._id}>
           <small>
-            {o.service} · {o.date} · {o.servings} ×
+            {serviceLabels[o.service]} · {o.date} · {o.servings} ×
           </small>
           <div className="lr-between">
             <h2>{o.dishName}</h2>
@@ -234,6 +249,8 @@ export function Orders({ food, errors, post, offline }) {
             Requested {o.requestedTime}
             {o.confirmedTime && " · Confirmed " + o.confirmedTime}
           </p>
+          {o.status === "pending" && <p>Waiting for the kitchen to confirm availability and time.</p>}
+          {o.status === "suggested" && <p>Proposed time · {o.suggestedTime}</p>}
           {o.dietaryNotes && <p>{o.dietaryNotes}</p>}
           {o.allergyInfo && (
             <p>
@@ -243,10 +260,10 @@ export function Orders({ food, errors, post, offline }) {
           {o.declineReason && <p>{o.declineReason}</p>}
           {o.status === "suggested" && (
             <div className="lr-row">
-              <button className="lr-primary" disabled={busy || offline} onClick={() => respond(o._id, true)}>
+              <button className="lr-primary" disabled={busy || offline} onClick={() => respond(o, true)}>
                 Accept {o.suggestedTime}
               </button>
-              <button className="lr-link" disabled={busy || offline} onClick={() => respond(o._id, false)}>
+              <button className="lr-link" disabled={busy || offline} onClick={() => respond(o, false)}>
                 Decline
               </button>
             </div>

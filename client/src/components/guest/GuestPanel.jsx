@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -10,6 +10,7 @@ import {
   KeyRound,
   LogOut,
   Menu,
+  MapPin,
   Sparkles,
   Utensils,
   X,
@@ -25,21 +26,25 @@ import { useStay } from "./stay.js";
 import Walkthrough from "./Walkthrough.jsx";
 import { IssueForm, Tickets } from "./Requests.jsx";
 import { Dining, Orders } from "./Dining.jsx";
-import Room, { SceneBoundary } from "./Room.jsx";
+import Room from "./Room.jsx";
+import Explore from "./Explore.jsx";
+import Notifications from "./Notifications.jsx";
+import { ticketLabels } from "./serviceAdapter.js";
 import "@fontsource/cormorant-garamond/latin-400.css";
 import "@fontsource/cormorant-garamond/latin-400-italic.css";
 import "@fontsource-variable/manrope";
 import "./guest.css";
 import "./walk.css";
 
-const Courtyard = lazy(() => import("./Courtyard.jsx"));
-
 const links = [
   ["stay", "My stay", CircleUserRound],
   ["room", "My room", BedDouble],
   ["dining", "Dining", Utensils],
   ["tickets", "Requests", BellRing],
-  ["orders", "Meal orders", ScrollText],
+  ["orders", "My orders", ScrollText],
+  ["explore", "Explore hotel", MapPin],
+  ["notifications", "Notifications", BellRing],
+  ["account", "Account", CircleUserRound],
   ["report-issue", "Request service", ConciergeBell],
 ];
 
@@ -95,15 +100,17 @@ function Access() {
   const { guestLogin, isAuthenticated, logout, homeRoute } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [mode, setMode] = useState("credentials");
   const navigate = useNavigate();
   async function enter(e) {
     e.preventDefault();
     setBusy(true);
+    setError("");
     try {
-      await guestLogin(e.currentTarget.code.value.trim().toUpperCase());
+      await guestLogin(Object.fromEntries(new FormData(e.currentTarget)));
       navigate("/guest/dashboard", { replace: true });
     } catch (err) {
-      setError(getApiErrorMessage(err, "Could not verify your stay code."));
+      setError(getApiErrorMessage(err, "Could not verify your stay."));
     } finally {
       setBusy(false);
     }
@@ -112,7 +119,7 @@ function Access() {
     return (
       <>
         <h2>Switch to a stay</h2>
-        <p>Sign out of this account to enter a stay code.</p>
+        <p>Sign out of this account to sign in to your stay.</p>
         <div className="lr-row">
           <button className="lr-primary" onClick={logout}>
             Sign out
@@ -123,31 +130,30 @@ function Access() {
     );
   return (
     <form onSubmit={enter}>
-      <div className="lr-eyebrow">
-        <KeyRound /> Private entrance
+      <div className="lr-eyebrow"><KeyRound /> Private entrance</div>
+      <h2>Guest <i>access</i></h2>
+      <div className="lr-chips">
+        <button type="button" disabled={busy} aria-pressed={mode === "credentials"}
+          onClick={() => { setMode("credentials"); setError(""); }}>Login ID</button>
+        <button type="button" disabled={busy} aria-pressed={mode === "code"}
+          onClick={() => { setMode("code"); setError(""); }}>Stay code</button>
       </div>
-      <h2>
-        Guest <i>access</i>
-      </h2>
-      <p>Enter the six-character stay code you received at check-in.</p>
-      <label>
-        Stay code
-        <input
-          className="lr-code"
-          name="code"
-          required
-          autoFocus
-          autoComplete="one-time-code"
-          minLength={6}
-          maxLength={6}
-          placeholder="······"
-        />
-      </label>
+      {mode === "credentials" ? (
+        <>
+          <label>Login ID <input name="loginId" required autoComplete="username" maxLength={100} /></label>
+          <label>Password <input name="password" type="password" required autoComplete="current-password" /></label>
+          <label>Room number <input name="roomNumber" required maxLength={100} /></label>
+        </>
+      ) : (
+        <label>Stay code
+          <input className="lr-code" name="accessCode" required autoComplete="one-time-code" minLength={6} maxLength={6} />
+        </label>
+      )}
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} className="lr-primary">
         {busy ? "Verifying…" : "Enter my stay"} <ArrowRight />
       </button>
-      <small>Need a code? Contact the front desk.</small>
+      <small>Contact the front desk for help signing in.</small>
     </form>
   );
 }
@@ -201,10 +207,7 @@ function StayHome({ home, food }) {
             Dining {food && "· " + food.menus.length + " menus today"}
             <ChevronRight />
           </Link>
-          <details>
-            <summary>Stay code</summary>
-            {home.accessCode}
-          </details>
+          <Link className="lr-item" to="/guest/explore"><MapPin /> Explore hotel <ChevronRight /></Link>
         </div>
         <div>
           <div className="lr-eyebrow">Stay updates</div>
@@ -217,7 +220,7 @@ function StayHome({ home, food }) {
           {active.slice(0, 4).map((t) => (
             <Link className="lr-detail" to="/guest/tickets" key={t._id}>
               {t.issue}
-              <span>{t.status.replaceAll("_", " ")}</span>
+              <span>{ticketLabels[t.status] || t.status}</span>
             </Link>
           ))}
           <Link className="lr-item" to="/guest/orders">
@@ -244,15 +247,14 @@ function Shell({ page, data }) {
   const panel = links.find(([slug]) => slug === page);
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
-  const [model, setModel] = useState(false);
   const { state, key } = useLocation();
-  const { home, food, errors, offline, isReconnecting } = data || {};
+  const { home, food, inbox, errors, offline, isReconnecting } = data || {};
 
   useEffect(() => {
     setMenu(false);
   }, [key]);
   function close() {
-    navigate(["/guest/room", "/guest/tickets"].includes(state?.from) ? state.from : "/guest/concierge", {
+    navigate(["/guest/room", "/guest/tickets", "/guest/explore"].includes(state?.from) ? state.from : "/guest/concierge", {
       replace: true,
     });
   }
@@ -274,15 +276,15 @@ function Shell({ page, data }) {
             <header className="lr-head">
               <Brand />
               <div className="lr-row">
-                {finish ? (
-                  <Link to="/guest/notifications" className="lr-circle" aria-label="Notifications">
-                    <BellRing />
-                  </Link>
-                ) : (
-                  <Link to="/guest/concierge" className="lr-access">
-                    Skip walkthrough <ArrowRight />
-                  </Link>
-                )}
+                <span className="lr-room-identity">{home.room.name}</span>
+                {!finish && <Link to="/guest/concierge" className="lr-access" aria-label="Skip walkthrough">
+                  <span>Skip walkthrough</span> <ArrowRight />
+                </Link>}
+                <Link to="/guest/notifications" className="lr-circle lr-bell"
+                  aria-label={"Notifications" + (inbox?.unreadCount ? ", " + inbox.unreadCount + " unread" : "")}>
+                  <BellRing />
+                  {inbox?.unreadCount > 0 && <span>{inbox.unreadCount}</span>}
+                </Link>
                 <button aria-label="Open menu" onClick={() => setMenu(true)} className="lr-circle">
                   <Menu />
                 </button>
@@ -303,50 +305,14 @@ function Shell({ page, data }) {
           </header>
         </>
       )}
-      {model && (
-        <Sheet close={() => setModel(false)} label="The courtyard">
-          <div className="lr-eyebrow">Lonavala · Maharashtra</div>
-          <h2>The courtyard</h2>
-          <SceneBoundary
-            fallback={
-              <img
-                className="lr-court-image"
-                src="/assets/hotel/resort-sm.webp"
-                alt="Illustration of the stepped pool and screened guest wing"
-              />
-            }
-          >
-            <Suspense fallback={<p>Loading the courtyard…</p>}>
-              <Courtyard />
-            </Suspense>
-          </SceneBoundary>
-          <p>
-            Timber screens shade the guest wings above a stepped pool. The stone walls recall the basalt hill
-            forts of the Sahyadris.
-          </p>
-          <small>
-            Concept model inspired by Malik Architecture’s Radisson Resort &amp; Spa Lonavala. This
-            independent student project shows an approximate layout.
-          </small>
-        </Sheet>
-      )}
       {menu && (
         <Sheet close={() => setMenu(false)} label="Guest menu">
           <h2>Your concierge</h2>
+          {home && <p>{home.room.name} · Floor {home.room.floor}</p>}
           <Link className="lr-item" to="/guest">
             <BookOpen />
             Resort journey
           </Link>
-          <button
-            className="lr-item"
-            onClick={() => {
-              setMenu(false);
-              setModel(true);
-            }}
-          >
-            <DoorOpen />
-            Explore the courtyard
-          </button>
           <Link className="lr-item" to="/guest/concierge">
             <KeyRound /> Room concierge
           </Link>
@@ -397,26 +363,17 @@ function Shell({ page, data }) {
             {page === "tickets" && <Tickets home={home} />}
             {page === "dining" && <Dining {...data} />}
             {page === "orders" && <Orders {...data} />}
+            {page === "explore" && <Explore mapRevision={data.mapRevision} />}
+            {page === "notifications" && <Notifications {...data} />}
+            {page === "account" && <div className="lr-record">
+              <h1>My account</h1>
+              <p>{home.guestName} · {home.room.name} · Floor {home.room.floor}</p>
+              <p>Checked in {new Date(home.checkIn).toLocaleDateString()}</p>
+              <button className="lr-primary" onClick={() => { logout(); navigate("/guest", { replace: true }); }}>
+                <LogOut /> Sign out
+              </button>
+            </div>}
           </div>
-        </Sheet>
-      )}
-      {home && page === "notifications" && (
-        <Sheet close={close} label="Notifications">
-          <div className="lr-eyebrow">Notifications</div>
-          <h2>Stay updates</h2>
-          {!home.tickets.length && !food?.orders?.length && <p>No updates for this stay yet.</p>}
-          {home.tickets.map((t) => (
-            <Link className="lr-item" to="/guest/tickets" key={t._id}>
-              {t.issue}
-              <small>{t.status.replaceAll("_", " ")}</small>
-            </Link>
-          ))}
-          {food?.orders.map((o) => (
-            <Link className="lr-item" to="/guest/orders" key={o._id}>
-              {o.dishName}
-              <small>{o.status.replaceAll("_", " ")}</small>
-            </Link>
-          ))}
         </Sheet>
       )}
       {home && page === "report-issue" && (
@@ -456,7 +413,7 @@ export default function GuestPanel() {
   }, []);
   if (
     page &&
-    !["arrival", "dashboard", "concierge", "notifications"].includes(page) &&
+    !["arrival", "dashboard", "concierge"].includes(page) &&
     !links.some(([key]) => page === key)
   )
     return <Navigate to="/guest" replace />;

@@ -3,6 +3,8 @@ import PortalLayout from "../components/PortalLayout.jsx";
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
+import { ticketAction } from "../utils/ticketWorkflow.js";
+import { ticketLabels } from "../components/guest/serviceAdapter.js";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
 const DEPARTMENTS = [
@@ -17,11 +19,13 @@ const DEPARTMENTS = [
 ];
 
 export default function AdminStaff({ portal = "admin" }) {
-  const { isAdmin, role } = useAuth();
+  const { isAdmin, user } = useAuth();
   const { showSuccess, showError } = useToast();
   const [staff, setStaff] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [deptFilter, setDeptFilter] = useState("all");
+  const [resolution, setResolution] = useState({});
+  const [busy, setBusy] = useState("");
 
   const loadStaffAndTasks = useCallback(async () => {
     try {
@@ -43,10 +47,12 @@ export default function AdminStaff({ portal = "admin" }) {
     loadStaffAndTasks();
   }, [loadStaffAndTasks]);
 
-  const { reconnecting } = useRoomSocket({
+  const { isReconnecting } = useRoomSocket({
     onIssueCreated: loadStaffAndTasks,
     onIssueUpdated: loadStaffAndTasks,
-    onReconnectSync: loadStaffAndTasks,
+    onIssueQueueChanged: loadStaffAndTasks,
+    onStaffChanged: loadStaffAndTasks,
+    onReconnect: loadStaffAndTasks,
   });
 
   const filteredStaff = useMemo(() => {
@@ -54,19 +60,11 @@ export default function AdminStaff({ portal = "admin" }) {
     return staff.filter((s) => s.department === deptFilter);
   }, [staff, deptFilter]);
 
-  const myTeamTasks = useMemo(() => {
-    if (role === "housekeeping") {
-      return tasks.filter((t) => t.assignedTeam === "housekeeping");
-    }
-    if (role === "maintenance") {
-      return tasks.filter((t) => t.assignedTeam !== "housekeeping");
-    }
-    return tasks;
-  }, [tasks, role]);
+  const myTeamTasks = tasks;
 
-  async function updateAvailability(userId, availability) {
+  async function updateAvailability(member, availability) {
     try {
-      await api.patch(`/api/admin/staff/${userId}/availability`, { availability });
+      await api.patch(`/api/admin/staff/${member._id}/availability`, { availability, version: member.__v });
       showSuccess("Staff availability updated.");
       loadStaffAndTasks();
     } catch (err) {
@@ -74,13 +72,20 @@ export default function AdminStaff({ portal = "admin" }) {
     }
   }
 
-  async function updateTaskStatus(issueId, status) {
+  async function updateTaskStatus(ticket, status) {
     try {
-      await api.patch(`/api/issues/${issueId}/status`, { status });
-      showSuccess(`Task moved to ${status.replaceAll("_", " ")}.`);
+      setBusy(ticket._id);
+      await api.patch("/api/issues/" + ticket._id + "/status", {
+        status, expectedStatus: ticket.status, version: ticket.__v,
+        ...(status === "resolved" && (ticket.stay || ticket.isGuestReport) ? { guestResolution: resolution[ticket._id] || "" } : {}),
+      });
+      showSuccess(status === "accepted" ? "Task accepted." : "Task updated.");
       loadStaffAndTasks();
     } catch (err) {
       showError(getApiErrorMessage(err, "Could not update task."));
+      loadStaffAndTasks();
+    } finally {
+      setBusy("");
     }
   }
 
@@ -89,7 +94,7 @@ export default function AdminStaff({ portal = "admin" }) {
       panel={portal}
       title="Staff Management & Team Tasks"
       subtitle="Workforce directory, workload balance, and live team assignments"
-      reconnecting={reconnecting}
+      reconnecting={isReconnecting}
     >
       {isAdmin && (
         <section className="glass-card" style={{ marginBottom: "20px" }}>
@@ -123,7 +128,7 @@ export default function AdminStaff({ portal = "admin" }) {
                   <span>Availability</span>
                   <select
                     value={member.availability || "available"}
-                    onChange={(e) => updateAvailability(member._id, e.target.value)}
+                    onChange={(e) => updateAvailability(member, e.target.value)}
                   >
                     <option value="available">Available</option>
                     <option value="busy">Busy</option>
@@ -146,44 +151,31 @@ export default function AdminStaff({ portal = "admin" }) {
           <p className="empty-state">No open tasks in queue.</p>
         ) : (
           <div className="card-stack">
-            {myTeamTasks.map((t) => (
-              <div key={t._id} className="clean-list-item">
-                <div>
-                  <strong>{t.room?.name || "Room"} — {t.issue}</strong>
-                  <small className="block-muted">
-                    Team: {t.assignedTeam} · Priority: {t.severity} · Assigned:{" "}
-                    {t.assignedTo?.name || t.assignedToName || "Unassigned"}
-                  </small>
+            {myTeamTasks.map((ticket) => {
+              const next = ticketAction(ticket, user, isAdmin);
+              return (
+                <div key={ticket._id} className="clean-list-item">
+                  <div>
+                    <strong>{ticket.location?.name || ticket.room?.name || "Room"} · {ticket.issue}</strong>
+                    <small className="block-muted">
+                      {ticket.ticketCode} · {ticketLabels[ticket.status]} · {ticket.assignedTeam} · {ticket.assignedTo?.name || "Unassigned"}
+                    </small>
+                    {ticket.note && <p>{ticket.note}</p>}
+                    {ticket.imageUrl && /^data:image\/(webp|jpeg|png);base64,/.test(ticket.imageUrl) &&
+                      <a href={ticket.imageUrl} download="ticket-photo">Download reported photo</a>}
+                  </div>
+                  {next && <div className="row-actions">
+                    {next[0] === "resolved" && (ticket.stay || ticket.isGuestReport) && <label>
+                      Guest-visible resolution
+                      <textarea maxLength={2000} value={resolution[ticket._id] || ""} onChange={(event) =>
+                        setResolution((previous) => ({ ...previous, [ticket._id]: event.target.value }))} />
+                    </label>}
+                    <button type="button" className="btn-primary-sm" disabled={Boolean(busy)}
+                      onClick={() => updateTaskStatus(ticket, next[0])}>{next[1]}</button>
+                  </div>}
                 </div>
-                <div className="row-actions">
-                  {(t.status === "open" || t.status === "assigned") && (
-                    <button
-                      type="button"
-                      className="btn-ghost-sm"
-                      onClick={() => updateTaskStatus(t._id, "accepted")}
-                    >
-                      Accept
-                    </button>
-                  )}
-                  {t.status !== "in_progress" && t.status !== "resolved" && (
-                    <button
-                      type="button"
-                      className="btn-ghost-sm"
-                      onClick={() => updateTaskStatus(t._id, "in_progress")}
-                    >
-                      Start
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-primary-sm"
-                    onClick={() => updateTaskStatus(t._id, "resolved")}
-                  >
-                    Resolve
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

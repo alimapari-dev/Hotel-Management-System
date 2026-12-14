@@ -6,10 +6,45 @@ import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
+function GuestCredentials({ stay, onCreated }) {
+  const [expanded, setExpanded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function provision(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post("/api/stays/" + stay._id + "/guest-login", Object.fromEntries(new FormData(event.currentTarget)));
+      onCreated("Guest login " + data.loginId + " created for " + stay.room?.name + ".");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Could not create guest login."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (stay.guestAccount || stay.demoGuest) return <small>Guest login configured</small>;
+  return expanded ? (
+    <form onSubmit={provision}>
+      <label className="form-field">Guest login ID
+        <input name="loginId" required minLength={3} maxLength={100} pattern="[a-zA-Z0-9._-]+" autoComplete="off" />
+      </label>
+      <label className="form-field">Guest password
+        <input name="password" type="password" required minLength={8} autoComplete="new-password" />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <div className="row-actions">
+        <button className="btn-primary-sm" disabled={busy}>Create login</button>
+        <button className="btn-ghost-sm" type="button" disabled={busy} onClick={() => setExpanded(false)}>Cancel</button>
+      </div>
+    </form>
+  ) : <button type="button" className="btn-ghost-sm" onClick={() => setExpanded(true)}>Set up guest login</button>;
+}
+
 export default function FrontDesk() {
   const { role } = useAuth();
   const { showSuccess, showError } = useToast();
-  const canManageStays = role === "admin" || role === "frontdesk";
+  const canManageStays = ["super_admin", "admin", "frontdesk"].includes(role);
 
   const [rooms, setRooms] = useState([]);
   const [stays, setStays] = useState([]);
@@ -59,6 +94,7 @@ export default function FrontDesk() {
   }, [loadData]);
 
   const { isReconnecting } = useRoomSocket({
+    onStayChanged: () => loadData({ silent: true }),
     onStatusChanged: ({ roomId, status }) => {
       setRooms((prev) =>
         prev.map((r) => (r._id === roomId ? { ...r, status } : r)),
@@ -223,6 +259,10 @@ export default function FrontDesk() {
                     </div>
                     <div className="stay-card-right">
                       <code className="access-code-pill">{stay.accessCode}</code>
+                      {canManageStays && <GuestCredentials stay={stay} onCreated={(message) => {
+                        showSuccess(message);
+                        setStays((items) => items.map((item) => item._id === stay._id ? { ...item, guestAccount: true } : item));
+                      }} />}
                       <button
                         type="button"
                         className="editor-btn editor-btn-danger"

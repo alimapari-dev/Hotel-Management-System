@@ -10,7 +10,8 @@ export function matchesStay(data, user) {
 export function ownTickets(data, user) {
   if (!matchesStay(data, user)) return [];
   return (data.issues || [])
-    .filter((t) => t.stay === user.stayId && t.room === user.roomId)
+    .filter((t) => t.stay === user.stayId &&
+      (t.room === user.roomId || (t.room === null && t.location?.kind === "facility")))
     .map(
       ({
         _id,
@@ -18,10 +19,12 @@ export function ownTickets(data, user) {
         category,
         issue,
         amenity,
+        location,
         status,
         createdAt,
         startedAt,
         assignedAt,
+        assignedToName,
         acceptedAt,
         resolvedAt,
         resolutionDurationMs,
@@ -34,10 +37,12 @@ export function ownTickets(data, user) {
         category,
         issue,
         amenity,
+        location,
         status,
         createdAt,
         startedAt,
         assignedAt,
+        assignedToName,
         acceptedAt,
         resolvedAt,
         resolutionDurationMs,

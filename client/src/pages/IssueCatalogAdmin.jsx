@@ -12,6 +12,7 @@ const TEAM_OPTIONS = [
   "it",
   "plumber",
   "maintenance",
+  "frontdesk",
 ];
 
 const EMPTY_FORM = {
@@ -20,6 +21,7 @@ const EMPTY_FORM = {
   severity: "medium",
   responsibleTeam: "maintenance",
   timeLimitMinutes: "30",
+  allowsCustomTitle: false,
 };
 
 export default function IssueCatalogAdmin() {
@@ -59,6 +61,7 @@ export default function IssueCatalogAdmin() {
       severity: entry.severity,
       responsibleTeam: entry.responsibleTeam,
       timeLimitMinutes: String(entry.timeLimitMinutes),
+      allowsCustomTitle: Boolean(entry.allowsCustomTitle),
     });
   }
 
@@ -80,6 +83,7 @@ export default function IssueCatalogAdmin() {
       severity: form.severity,
       responsibleTeam: form.responsibleTeam,
       timeLimitMinutes: Number(form.timeLimitMinutes),
+      allowsCustomTitle: form.allowsCustomTitle,
     };
 
     try {
@@ -222,6 +226,10 @@ export default function IssueCatalogAdmin() {
             </label>
           </div>
 
+          <label className="perm-check">
+            <input type="checkbox" checked={form.allowsCustomTitle} onChange={(event) =>
+              setForm({ ...form, allowsCustomTitle: event.target.checked })} /> Guests enter a custom title and description
+          </label>
           <div className="form-actions">
             <button
               type="submit"

@@ -9,7 +9,8 @@ import Room, {
 import Stay from "../models/Stay.js";
 import { recordActivity } from "../utils/activityFeed.js";
 import { recordAudit } from "../utils/permissions.js";
-import { emitRoomScopedEvent } from "../utils/socketEmitter.js";
+import { emitManagementEvent } from "../utils/socketEmitter.js";
+import { guestRoomFields } from "../utils/guestResponses.js";
 
 function orientation(p, q, r) {
   const value = (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y);
@@ -224,7 +225,7 @@ export async function listRooms(req, res) {
       return res.status(403).json({ error: "Access denied. Sign in with an active stay code." });
     }
     if (req.user?.role === "guest_stay") {
-      const assignedRoom = await Room.findById(req.user.roomId);
+      const assignedRoom = await Room.findById(req.user.roomId).select(guestRoomFields);
       return res.json(assignedRoom ? [assignedRoom] : []);
     }
     const includeArchived =
@@ -250,7 +251,9 @@ export async function getRoomById(req, res) {
   }
 
   try {
-    const room = await Room.findById(id);
+    const query = Room.findById(id);
+    if (req.user.role === "guest_stay") query.select(guestRoomFields);
+    const room = await query;
     if (!room) {
       return res.status(404).json({ error: "Room not found." });
     }
@@ -357,12 +360,12 @@ export async function updateRoomStatus(req, res) {
     await room.save();
 
     const io = req.app.get("io");
-    await emitRoomScopedEvent(io, room._id, "room:status_changed", {
+    emitManagementEvent(io, "room:status_changed", {
       roomId: String(room._id),
       status: room.status,
       roomName: room.name,
     });
-    recordActivity(io, {
+    await recordActivity(io, {
       type: "room_status",
       roomId: room._id,
       message: `${room.name}: status changed to ${nextStatus.replaceAll("_", " ")}`,
@@ -400,7 +403,7 @@ export async function updateAmenityStatus(req, res) {
     room.amenities[index].status = nextStatus;
     await room.save();
     const io = req.app.get("io");
-    recordActivity(io, {
+    await recordActivity(io, {
       type: "amenity_status",
       roomId: room._id,
       message: `${room.name}: ${room.amenities[index].type} marked ${nextStatus.replaceAll("_", " ")}`,

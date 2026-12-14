@@ -107,7 +107,7 @@ export default function SuperAdmin() {
   const filteredIssues = useMemo(() => {
     return issues.filter((item) => {
       const roomObj = item.room;
-      if (floorFilter !== "" && Number(roomObj?.floor) !== Number(floorFilter)) {
+      if (floorFilter !== "" && Number(item.location?.floor ?? roomObj?.floor) !== Number(floorFilter)) {
         return false;
       }
       if (roomFilter && String(roomObj?._id || item.room) !== roomFilter) {
@@ -264,6 +264,7 @@ export default function SuperAdmin() {
                 <option value="">All Statuses</option>
                 <option value="open">open</option>
                 <option value="accepted">accepted</option>
+                <option value="on_the_way">on the way</option>
                 <option value="in_progress">in_progress</option>
                 <option value="resolved">resolved</option>
               </select>
@@ -326,14 +327,11 @@ export default function SuperAdmin() {
                     return (
                       <tr key={item._id}>
                         <td>
-                          <Link
-                            to={`/room-3d/${item.room?._id || item.room}`}
-                            style={{ color: "#93c5fd" }}
-                          >
-                            {item.room?.name || "Room"}
-                          </Link>
+                          {item.room ? <Link to="/admin/map" style={{ color: "#93c5fd" }}>
+                            {item.location?.name || item.room?.name || "Room"}
+                          </Link> : item.location?.name || "Location unavailable"}
                         </td>
-                        <td>Floor {item.room?.floor ?? "-"}</td>
+                        <td>Floor {item.location?.floor ?? item.room?.floor ?? "-"}</td>
                         <td>
                           <strong>{item.issue}</strong>{" "}
                           <span className="room-card-meta">({item.category})</span>
@@ -357,7 +355,7 @@ export default function SuperAdmin() {
                           </code>
                         </td>
                         <td>
-                          {!isResolved && isAdmin ? (
+                          {!isResolved && isAdmin && !item.stay ? (
                             <button
                               type="button"
                               className="editor-btn editor-btn-save"

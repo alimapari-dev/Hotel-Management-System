@@ -122,6 +122,20 @@ const roomSchema = new mongoose.Schema(
       enum: ["room", "corridor"],
       default: "room",
     },
+    roomType: {
+      type: String,
+      enum: ["standard", "deluxe", "suite", "corridor", "common"],
+      default: "standard",
+      trim: true,
+    },
+    archived: {
+      type: Boolean,
+      default: false,
+    },
+    published: {
+      type: Boolean,
+      default: true,
+    },
     uncertain: {
       type: Boolean,
       default: false,

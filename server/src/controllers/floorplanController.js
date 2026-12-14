@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
+import FloorPlanLayout from "../models/FloorPlanLayout.js";
 import Room from "../models/Room.js";
 import {
   analyzeFloorplanImage,
   generateSampleFloorplanPngs,
 } from "../services/floorplanAnalyzer.js";
 import { recordActivity } from "../utils/activityFeed.js";
+import { recordAudit } from "../utils/permissions.js";
 
 export async function getSampleFloorplans(_req, res) {
   try {
@@ -121,13 +123,39 @@ export async function commitFloorplanRooms(req, res) {
       savedRooms.push(saved);
     }
 
+    const floorsTouched = Array.from(
+      new Set(savedRooms.map((r) => Number(r.floor || 1))),
+    );
+    for (const floorNum of floorsTouched) {
+      await FloorPlanLayout.findOneAndUpdate(
+        { floorNumber: floorNum },
+        {
+          floorNumber: floorNum,
+          label: `Floor ${floorNum}`,
+          published: true,
+          publishedAt: new Date(),
+          publishedBy: req.user?.name || "Super Admin",
+          sourceType: "ai_hybrid",
+        },
+        { upsert: true, new: true },
+      );
+    }
+
+    await recordAudit({
+      req,
+      actionType: "LAYOUT_PUBLISHED",
+      resourceType: "FloorPlanLayout",
+      resourceId: floorsTouched.join(","),
+      summary: `Published ${savedRooms.length} structures across Floor(s) ${floorsTouched.join(", ")}`,
+    });
+
     const io = req.app.get("io");
     if (io) {
-      io.emit("floorplan:updated", { count: savedRooms.length });
+      io.to("management").emit("floorplan:updated", { count: savedRooms.length });
     }
     recordActivity(io, {
       type: "floorplan_imported",
-      message: `Hotel map updated (${savedRooms.length} structures saved)`,
+      message: `Hotel map published (${savedRooms.length} structures saved)`,
     });
 
     return res.status(201).json({ rooms: savedRooms });

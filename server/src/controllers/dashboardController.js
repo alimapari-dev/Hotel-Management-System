@@ -1,7 +1,10 @@
 import Issue from "../models/Issue.js";
 import IssueCatalog from "../models/IssueCatalog.js";
+import MealPreorder from "../models/MealPreorder.js";
 import Room, { ROOM_STATUSES } from "../models/Room.js";
+import User from "../models/User.js";
 import { getRecentActivities, recordActivity } from "../utils/activityFeed.js";
+import { emitRoomScopedEvent } from "../utils/socketEmitter.js";
 
 let simulationTimer = null;
 
@@ -48,7 +51,7 @@ async function runSimulationStep(io) {
             );
 
           if (io) {
-            io.emit("issue:created", populated);
+            await emitRoomScopedEvent(io, randomRoom._id, "issue:created", populated);
           }
           recordActivity(io, {
             type: "issue_created",
@@ -80,7 +83,7 @@ async function runSimulationStep(io) {
     await randomRoom.save();
 
     if (io) {
-      io.emit("room:status_changed", {
+      await emitRoomScopedEvent(io, randomRoom._id, "room:status_changed", {
         roomId: String(randomRoom._id),
         status: randomRoom.status,
         roomName: randomRoom.name,
@@ -98,9 +101,16 @@ async function runSimulationStep(io) {
 
 export async function getDashboardSummary(_req, res) {
   try {
-    const [rooms, issues] = await Promise.all([
-      Room.find().lean(),
+    const [rooms, issues, staffUsers, pendingFoodOrders] = await Promise.all([
+      Room.find({ archived: { $ne: true }, kind: { $ne: "corridor" } }).lean(),
       Issue.find().lean(),
+      User.find({
+        active: { $ne: false },
+        role: { $in: ["frontdesk", "housekeeping", "maintenance", "chef", "admin"] },
+      })
+        .select("availability role")
+        .lean(),
+      MealPreorder.countDocuments({ status: { $in: ["pending", "suggested"] } }),
     ]);
 
     const roomCountsByStatus = Object.fromEntries(
@@ -119,24 +129,44 @@ export async function getDashboardSummary(_req, res) {
       high: 0,
       critical: 0,
     };
+    const roomsWithOpenIssues = new Set();
     let resolvedCount = 0;
     let totalResolutionMs = 0;
+    let unassignedTickets = 0;
+    let overdueTickets = 0;
 
     for (const issue of issues) {
       if (issue.status !== "resolved") {
+        roomsWithOpenIssues.add(String(issue.room));
         const sev = issue.severity || "medium";
         if (openIssuesBySeverity[sev] !== undefined) {
           openIssuesBySeverity[sev] += 1;
         }
-      } else if (issue.resolvedAt && issue.createdAt) {
+        if (!issue.assignedTo) {
+          unassignedTickets += 1;
+        }
+        if (issue.escalated) {
+          overdueTickets += 1;
+        }
+      } else if (issue.resolvedAt && (issue.startedAt || issue.createdAt)) {
         resolvedCount += 1;
         totalResolutionMs += Math.max(
           0,
           new Date(issue.resolvedAt).getTime() -
-            new Date(issue.createdAt).getTime(),
+            new Date(issue.startedAt || issue.createdAt).getTime(),
         );
       }
     }
+
+    const roomsRequiringAttention = rooms.filter(
+      (r) =>
+        roomsWithOpenIssues.has(String(r._id)) ||
+        ["cleaning_requested", "maintenance"].includes(r.status),
+    ).length;
+
+    const availableStaff = staffUsers.filter(
+      (u) => (u.availability || "available") === "available",
+    ).length;
 
     const averageResolutionMinutes =
       resolvedCount > 0
@@ -145,13 +175,21 @@ export async function getDashboardSummary(_req, res) {
 
     return res.json({
       totalRooms: rooms.length,
+      occupiedRooms: roomCountsByStatus.occupied || 0,
+      availableRooms: roomCountsByStatus.ready || 0,
+      roomsRequiringAttention,
       roomCountsByStatus,
       openIssuesBySeverity,
       totalOpenIssues: Object.values(openIssuesBySeverity).reduce(
         (sum, n) => sum + n,
         0,
       ),
+      unassignedTickets,
+      overdueTickets,
       resolvedCount,
+      availableStaff,
+      totalStaff: staffUsers.length,
+      pendingFoodOrders,
       averageResolutionMinutes,
       simulationRunning: Boolean(simulationTimer),
       activities: getRecentActivities(),

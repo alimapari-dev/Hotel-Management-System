@@ -17,7 +17,7 @@ export function recordActivity(io, { type, message, roomId = null, severity = nu
   }
 
   if (io) {
-    io.emit("activity:new", entry);
+    io.to("management").emit("activity:new", entry);
   }
 
   return entry;

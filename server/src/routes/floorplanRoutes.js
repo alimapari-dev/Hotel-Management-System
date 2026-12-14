@@ -5,7 +5,7 @@ import {
   commitFloorplanRooms,
   getSampleFloorplans,
 } from "../controllers/floorplanController.js";
-import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
+import { requireAuth, requireSuperAdmin } from "../middleware/authMiddleware.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -14,18 +14,18 @@ const upload = multer({
 
 const router = Router();
 
-router.get("/sample", getSampleFloorplans);
+router.get("/sample", requireAuth, requireSuperAdmin, getSampleFloorplans);
 router.post(
   "/analyze",
   requireAuth,
-  requireRole("admin"),
+  requireSuperAdmin,
   upload.array("files", 12),
   analyzeFloorplans,
 );
 router.post(
   "/commit",
   requireAuth,
-  requireRole("admin"),
+  requireSuperAdmin,
   commitFloorplanRooms,
 );
 

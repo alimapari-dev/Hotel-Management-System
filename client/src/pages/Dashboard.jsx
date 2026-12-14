@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AuthBar, NavLinks, ReconnectingBanner } from "../components/AuthBar.jsx";
+import PortalLayout from "../components/PortalLayout.jsx";
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
@@ -102,33 +102,25 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="page-shell">
-      <ReconnectingBanner isReconnecting={isReconnecting} />
-
+    <PortalLayout
+      panel="admin"
+      title="Operations Dashboard"
+      subtitle="Real-time hotel occupancy, ticket queues, staff readiness, and dining alerts"
+      reconnecting={isReconnecting}
+      actions={
+        isAdmin && (
+          <button
+            type="button"
+            className={`editor-btn ${summary?.simulationRunning ? "editor-btn-danger" : "editor-btn-save"}`}
+            disabled={togglingSim}
+            onClick={handleToggleSimulation}
+          >
+            {summary?.simulationRunning ? "Stop Simulation" : "Simulation Mode"}
+          </button>
+        )
+      }
+    >
       <div className="page-container">
-        <header className="page-header">
-          <div>
-            <h1>Manager Dashboard</h1>
-            <p className="page-subtitle">
-              Live room occupancy, issue severities, resolution metrics, and activity feed.
-            </p>
-          </div>
-          <div className="header-actions">
-            <NavLinks dark />
-            <AuthBar />
-            {isAdmin && (
-              <button
-                type="button"
-                className={`editor-btn ${summary?.simulationRunning ? "editor-btn-danger" : "editor-btn-save"}`}
-                disabled={togglingSim}
-                onClick={handleToggleSimulation}
-              >
-                {summary?.simulationRunning ? "Stop Simulation" : "Simulation Mode"}
-              </button>
-            )}
-          </div>
-        </header>
-
         {error && (
           <div className="editor-error-banner" role="alert">
             {error}
@@ -139,6 +131,51 @@ export default function Dashboard() {
           <p className="rooms-empty">Loading dashboard…</p>
         ) : (
           <>
+            <section className="kpi-grid">
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Total Rooms</span>
+                <strong className="kpi-value">{summary.totalRooms ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Occupied Rooms</span>
+                <strong className="kpi-value">{summary.occupiedRooms ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Available Rooms</span>
+                <strong className="kpi-value">{summary.availableRooms ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Rooms Needing Attention</span>
+                <strong className="kpi-value">{summary.roomsRequiringAttention ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Active Tickets</span>
+                <strong className="kpi-value">{summary.totalOpenIssues ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Unassigned Tickets</span>
+                <strong className="kpi-value">{summary.unassignedTickets ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Overdue Tickets</span>
+                <strong className="kpi-value">{summary.overdueTickets ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Resolved Tickets</span>
+                <strong className="kpi-value">{summary.resolvedCount ?? 0}</strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Available Staff</span>
+                <strong className="kpi-value">
+                  {summary.availableStaff ?? 0} / {summary.totalStaff ?? 0}
+                </strong>
+              </div>
+              <div className="kpi-card glass-card">
+                <span className="kpi-label">Pending Food Orders</span>
+                <strong className="kpi-value">{summary.pendingFoodOrders ?? 0}</strong>
+              </div>
+            </section>
+
             <section className="panel-card">
               <h2>Rooms by Status ({summary.totalRooms} total)</h2>
               <div className="metric-grid">
@@ -183,7 +220,7 @@ export default function Dashboard() {
               </div>
 
               <div className="panel-card">
-                <h2>Live Activity Feed</h2>
+                <h2>Live Activity Feed & Notifications</h2>
                 {(!summary.activities || summary.activities.length === 0) ? (
                   <p className="page-subtitle">
                     No activity recorded yet. Change a status, check in a guest, or start Simulation mode.
@@ -205,6 +242,6 @@ export default function Dashboard() {
           </>
         )}
       </div>
-    </div>
+    </PortalLayout>
   );
 }

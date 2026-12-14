@@ -93,6 +93,15 @@ const mealPreorderSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+    allergyInfo: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    allergyConfirmed: {
+      type: Boolean,
+      default: false,
+    },
     requestedTime: {
       type: String,
       required: true,

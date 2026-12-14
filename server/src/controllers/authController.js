@@ -20,6 +20,9 @@ export async function login(req, res) {
     if (!user) {
       return res.status(401).json({ error: "Invalid email or password." });
     }
+    if (user.active === false) {
+      return res.status(403).json({ error: "This account has been deactivated." });
+    }
 
     const matches = await bcrypt.compare(password, user.passwordHash);
     if (!matches) {
@@ -32,6 +35,7 @@ export async function login(req, res) {
         name: user.name,
         email: user.email,
         role: user.role,
+        department: user.department || "management",
       },
       getJwtSecret(),
       { expiresIn: "7d" },
@@ -44,6 +48,8 @@ export async function login(req, res) {
         name: user.name,
         email: user.email,
         role: user.role,
+        department: user.department || "management",
+        availability: user.availability || "available",
       },
     });
   } catch (error) {

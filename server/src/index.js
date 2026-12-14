@@ -14,7 +14,9 @@ import guestRoutes from "./routes/guestRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import issueRoutes from "./routes/issueRoutes.js";
 import roomRoutes from "./routes/roomRoutes.js";
+import staffRoutes from "./routes/staffRoutes.js";
 import stayRoutes from "./routes/stayRoutes.js";
+import superAdminRoutes from "./routes/superAdminRoutes.js";
 
 const port = Number(process.env.PORT || 5000);
 const origin = process.env.CLIENT_ORIGIN || "http://localhost:3000";
@@ -35,6 +37,8 @@ app.use("/api/guest", guestRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/floorplans", floorplanRoutes);
 app.use("/api/dining", diningRoutes);
+app.use("/api/admin/staff", staffRoutes);
+app.use("/api/super-admin", superAdminRoutes);
 
 const httpServer = createServer(app);
 // Socket.IO and Express use the same port.
@@ -53,8 +57,15 @@ async function joinAuthorizedRooms(socket, token) {
     if (expiredStay || !user) return;
     if (user.role === "guest_stay" && user.stayId) {
       socket.join(`stay:${user.stayId}`);
-    } else if (user.role === "chef" || user.role === "admin") {
-      socket.join("kitchen");
+    } else if (
+      ["super_admin", "admin", "frontdesk", "housekeeping", "maintenance", "chef"].includes(
+        user.role,
+      )
+    ) {
+      socket.join("management");
+      if (["chef", "admin", "super_admin"].includes(user.role)) {
+        socket.join("kitchen");
+      }
     }
   } catch {
     // Ignore invalid socket auth tokens.

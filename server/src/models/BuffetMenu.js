@@ -25,6 +25,19 @@ const dishSchema = new mongoose.Schema({
     default: "",
     trim: true,
   },
+  imageUrl: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+  available: {
+    type: Boolean,
+    default: true,
+  },
+  dietaryTags: {
+    type: [String],
+    default: [],
+  },
 });
 
 const buffetMenuSchema = new mongoose.Schema(

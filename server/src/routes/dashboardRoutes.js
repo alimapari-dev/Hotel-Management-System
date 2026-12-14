@@ -9,8 +9,18 @@ import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 
 const router = Router();
 
-router.get("/summary", getDashboardSummary);
-router.get("/simulation/status", getSimulationStatus);
+router.get(
+  "/summary",
+  requireAuth,
+  requireRole("admin", "frontdesk", "housekeeping", "maintenance", "chef"),
+  getDashboardSummary,
+);
+router.get(
+  "/simulation/status",
+  requireAuth,
+  requireRole("admin", "frontdesk", "housekeeping", "maintenance", "chef"),
+  getSimulationStatus,
+);
 router.post(
   "/simulation/start",
   requireAuth,

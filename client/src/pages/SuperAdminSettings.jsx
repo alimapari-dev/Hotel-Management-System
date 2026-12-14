@@ -52,6 +52,13 @@ export default function SuperAdminSettings() {
           </label>
 
           <label className="login-field">
+            <span>Hotel timezone offset from UTC (minutes)</span>
+            <input type="number" required min={-720} max={840} step={1}
+              value={settings.timezoneOffsetMinutes ?? 330}
+              onChange={(e) => setSettings((prev) => ({ ...prev, timezoneOffsetMinutes: e.target.valueAsNumber }))} />
+          </label>
+
+          <label className="login-field">
             <span>Default Ticket SLA (Minutes)</span>
             <input
               type="number"

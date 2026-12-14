@@ -7,6 +7,7 @@ export const RESPONSIBLE_TEAMS = [
   "it",
   "plumber",
   "maintenance",
+  "frontdesk",
 ];
 
 const issueCatalogSchema = new mongoose.Schema(
@@ -38,6 +39,7 @@ const issueCatalogSchema = new mongoose.Schema(
       min: 1,
       default: 30,
     },
+    allowsCustomTitle: { type: Boolean, default: false },
     active: {
       type: Boolean,
       default: true,

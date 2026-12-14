@@ -30,6 +30,7 @@ import "@fontsource-variable/manrope";
 import "./styles.css";
 
 const GuestPanel = lazy(() => import("./components/guest/GuestPanel.jsx"));
+const SuperAdminGuestMap = lazy(() => import("./pages/SuperAdminGuestMap.jsx"));
 
 function InPortal({ panel, title, subtitle, children }) {
   return (
@@ -97,7 +98,7 @@ createRoot(document.getElementById("root")).render(
           <Route
             path="/admin/staff"
             element={
-              <ProtectedRoute allowedRoles={["admin", "housekeeping", "maintenance"]}>
+              <ProtectedRoute allowedRoles={["admin", "frontdesk", "housekeeping", "maintenance"]}>
                 <AdminStaff portal="admin" />
               </ProtectedRoute>
             }
@@ -276,6 +277,12 @@ createRoot(document.getElementById("root")).render(
               </ProtectedRoute>
             }
           />
+
+          <Route path="/super-admin/guest-map" element={
+            <ProtectedRoute allowedRoles={["super_admin"]}>
+              <Suspense fallback={<p role="status">Loading map editor…</p>}><SuperAdminGuestMap /></Suspense>
+            </ProtectedRoute>
+          } />
 
           {/* SECURE LEGACY ROUTE REDIRECTS */}
           <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />

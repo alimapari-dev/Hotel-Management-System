@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -146,8 +146,8 @@ export default function Room3D() {
 
         const [roomsRes, issuesRes, catalogRes, simRes] = await Promise.all([
           api.get("/api/rooms"),
-          api.get("/api/issues", { params: { activeOnly: true } }),
-          api.get("/api/catalog", { params: { activeOnly: true } }),
+          api.get("/api/issues", { params: { view: "map", activeOnly: true } }),
+          api.get("/api/catalog", { params: { view: "map", activeOnly: true } }),
           api.get("/api/dashboard/simulation/status").catch(() => ({
             data: { running: false },
           })),
@@ -197,6 +197,22 @@ export default function Room3D() {
     loadData();
   }, [roomId, loadData]);
 
+  const alertRequest = useRef(null);
+  useEffect(() => () => alertRequest.current?.abort(), []);
+  async function refreshRoomAlerts() {
+    alertRequest.current?.abort();
+    const request = new AbortController();
+    alertRequest.current = request;
+    try {
+      const { data } = await api.get("/api/issues", { signal: request.signal, params: { view: "map" } });
+      if (request.signal.aborted) return;
+      setIssues(data);
+      setSelectedIssue((previous) => previous ? data.find((item) => item._id === previous._id) || null : null);
+    } catch (error) {
+      if (!request.signal.aborted) setError(getApiErrorMessage(error, "Could not refresh room alerts."));
+    }
+  }
+
   const { isReconnecting } = useRoomSocket({
     onStatusChanged: ({ roomId: changedId, status }) => {
       setRooms((prev) =>
@@ -206,12 +222,14 @@ export default function Room3D() {
       );
     },
     onIssueCreated: (newIssue) => {
+      if (!newIssue.room) return;
       setIssues((prev) => {
         if (prev.some((item) => item._id === newIssue._id)) return prev;
         return [newIssue, ...prev];
       });
     },
     onIssueUpdated: (updatedIssue) => {
+      if (!updatedIssue.room) return;
       setIssues((prev) => {
         if (updatedIssue.status === "resolved") {
           return prev.filter((item) => item._id !== updatedIssue._id);
@@ -234,6 +252,7 @@ export default function Room3D() {
     onIssueEscalated: ({ message }) => {
       showError(message || "An issue was escalated!");
     },
+    onRoomIssuesChanged: refreshRoomAlerts,
     onFloorplanUpdated: () => {
       loadData({ silent: true });
     },
@@ -269,6 +288,7 @@ export default function Room3D() {
     const map = new Map();
     for (const issue of issues) {
       if (issue.status === "resolved") continue;
+      if (!issue.room) continue;
       const rId = String(issue.room?._id || issue.room);
       if (!map.has(rId)) map.set(rId, []);
       map.get(rId).push(issue);
@@ -669,10 +689,10 @@ export default function Room3D() {
                     </strong>
                   </div>
                   <div className="room-3d-meta">
-                    Team: {selectedIssue.assignedTeam} · Reported by:{" "}
-                    {selectedIssue.reportedBy}
+                    {selectedIssue.assignedTeam && <>Team: {selectedIssue.assignedTeam}</>}
+                    {selectedIssue.reportedBy && <> · Reported by: {selectedIssue.reportedBy}</>}
                   </div>
-                  {canUpdateStatus && (
+                  {isAdmin && !selectedIssue.stay && (
                     <button
                       type="button"
                       className="editor-btn editor-btn-save"
@@ -731,7 +751,7 @@ export default function Room3D() {
                                 <code>{elapsed}</code>
                               </div>
                             </div>
-                            {canUpdateStatus && (
+                            {isAdmin && !ticket.stay && (
                               <button
                                 type="button"
                                 className="editor-btn editor-btn-save"

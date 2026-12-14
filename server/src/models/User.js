@@ -37,6 +37,8 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    guestLoginId: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
+    demoGuest: { type: Boolean, default: false },
     passwordHash: {
       type: String,
       required: true,
@@ -64,7 +66,7 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 const User = mongoose.model("User", userSchema);

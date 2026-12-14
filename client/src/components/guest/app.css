@@ -171,10 +171,15 @@
 }
 
 /* Login */
-.ga-login {
+.ga.ga-login {
   display: grid;
   place-items: center;
   padding: 24px 16px;
+  /* styles.css gives every <main> a card look; the login screen does not want it */
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 .ga .ga-card {
   width: min(400px, 100%);
@@ -258,16 +263,16 @@
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
-.ga .ga-top div {
-  display: grid;
-  line-height: 1.25;
+.ga .ga-top .ga-row {
+  flex-wrap: nowrap;
+  gap: 4px;
 }
 .ga .ga-tabs {
   position: fixed;
   inset: auto 0 0 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -801,4 +806,55 @@
   .ga .lr-split {
     grid-template-columns: 1fr;
   }
+}
+
+/* Login method switch */
+.ga .ga-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.ga .ga-seg button {
+  min-height: 38px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.ga .ga-seg button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+/* Top bar: account link and notification badge */
+.ga .ga-who {
+  display: grid;
+  line-height: 1.25;
+}
+.ga .ga-bell {
+  position: relative;
+}
+.ga .ga-bell span {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+/* Their request form hides steps with the hidden attribute */
+.ga form[hidden] {
+  display: none;
+}
+.ga h3 {
+  margin: 0;
+  font-size: 16px;
 }

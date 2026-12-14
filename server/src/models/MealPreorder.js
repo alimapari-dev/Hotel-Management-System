@@ -13,6 +13,15 @@ export const PREORDER_STATUSES = [
 
 const mealPreorderSchema = new mongoose.Schema(
   {
+    submissionKey: String,
+    guestEvents: [{
+      status: { type: String, enum: PREORDER_STATUSES, required: true },
+      timestamp: { type: Date, required: true },
+      time: String,
+      reason: String,
+      actorRole: String,
+      response: { type: String, enum: ["accepted", "declined"] },
+    }],
     menu: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "BuffetMenu",
@@ -156,10 +165,11 @@ const mealPreorderSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 mealPreorderSchema.index({ stay: 1, createdAt: -1 });
+mealPreorderSchema.index({ stay: 1, submissionKey: 1 }, { unique: true, partialFilterExpression: { submissionKey: { $type: "string" } } });
 mealPreorderSchema.index({ date: 1, service: 1, requestedTime: 1 });
 
 const MealPreorder = mongoose.model("MealPreorder", mealPreorderSchema);

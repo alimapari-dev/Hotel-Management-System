@@ -52,12 +52,27 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
-  async function guestLogin(accessCode) {
-    const { data } = await api.post("/api/auth/guest-login", { accessCode });
+  async function guestLogin(credentials) {
+    const payload = typeof credentials === "string" ? { accessCode: credentials } : credentials;
+    const { data } = await api.post("/api/auth/guest-login", payload);
     const next = { token: data.token, user: data.user };
     writeStoredAuth(next);
     setAuth(next);
     return data.user;
+  }
+
+  async function refreshIdentity() {
+    const { token } = readStoredAuth();
+    if (!token) return;
+    try {
+      const { data } = await api.get("/api/auth/me");
+      if (readStoredAuth().token !== token) return;
+      const next = { token, user: data.user };
+      writeStoredAuth(next);
+      setAuth(next);
+    } catch (error) {
+      if (error.response?.status === 401 && readStoredAuth().token === token) logout();
+    }
   }
 
   function logout() {
@@ -82,6 +97,7 @@ export function AuthProvider({ children }) {
     homeRoute: getHomeRouteForRole(role),
     login,
     guestLogin,
+    refreshIdentity,
     logout,
   };
 

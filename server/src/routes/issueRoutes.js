@@ -10,25 +10,33 @@ import {
   requireRole,
 } from "../middleware/authMiddleware.js";
 
+import { requireOperationsPermission } from "../utils/permissions.js";
+
 const router = Router();
 
-router.get("/", requireAuth, listIssues);
+router.get("/", requireAuth, requireRole("admin", "frontdesk", "housekeeping", "maintenance", "guest_stay"),
+  (req, res, next) => req.user.role === "guest_stay" ? next() :
+    requireOperationsPermission(req.query.view === "map" ? "ops.map.read" : "ops.tickets.read")(req, res, next), listIssues);
 router.post(
   "/",
   requireAuth,
   requireRole("admin", "frontdesk", "housekeeping", "maintenance", "guest_stay"),
+  (req, res, next) => req.user.role === "guest_stay" ? next() : requireOperationsPermission("ops.tickets.update")(req, res, next),
   createOrUpdateIssue,
 );
 router.patch(
   "/:id",
   requireAuth,
   requireRole("admin"),
+  (req, res, next) => requireOperationsPermission(req.body?.assignedTo !== undefined || req.body?.assignedTeam !== undefined
+    ? "ops.tickets.assign" : "ops.tickets.update")(req, res, next),
   updateIssueDetails,
 );
 router.patch(
   "/:id/status",
   requireAuth,
   requireRole("admin", "frontdesk", "housekeeping", "maintenance"),
+  requireOperationsPermission("ops.tickets.update"),
   updateIssueStatus,
 );
 

@@ -8,6 +8,49 @@
 
 ## Recent changes
 
+### 2026-12-14 — Admin operations
+
+- `GET /api/dashboard/summary` reports current room status, unresolved issues by priority, category, location and team, SLA deadlines derived from ticket creation, active staff workload, and kitchen totals for the hotel's local date. Admins with dining permission also see recent kitchen orders. Recent activity is persisted in MongoDB. The legacy simulator requires `ENABLE_OPERATIONS_SIMULATION=true` outside production and belongs on an isolated demo database.
+- Guest written requests may include `facilityId` and integer `facilityFloor` from the published guest map. Use the report action in Explore Hotel. The server stores the public facility snapshot with no room reference. Room reports keep their existing map alerts and can include an amenity from the assigned room. New tickets capture their SLA target at creation. For legacy tickets, the target is obtained from the catalog or the hotel default until the next update stores it.
+- Admin can reassign accepted or active tickets to available, active staff on the responsible team. Reassignment returns progress to Staff Assigned for the new worker and keeps the original clock. Staff explicitly acknowledge assignment on the task board. Existing clients can continue to acknowledge by recording travel. Management may reopen a resolved ticket with a reason. Reopening resets assignment and progress, resumes the original elapsed/SLA clock, and retains prior resolution durations in history.
+- Ticket and kitchen mutations use record versions, server-side authorization, and audit logs. Managers receive the full ticket feed, operational staff receive their own assigned work and eligible unassigned team work, and the room map gives other authorized staff redacted alert markers. Guest payloads stay scoped by stay. Operational permission edits disconnect affected sockets so their memberships are recomputed before live access resumes.
+- `/admin/dining` remains the shared Chef and authorized Admin console. It displays order reference, room, service time, dietary information, lifecycle timestamps, guest responses to proposals, and delay. Chef and Admin actions still use the existing kitchen permission and status workflow. Only the stay's guest can accept or decline a proposal.
+
+Run `npm.cmd --prefix server test` for the isolated MongoDB and Socket.IO integration suite. The updated tests cover facility publication and room isolation, eligibility and stale assignments, SLA and reopen history, scoped live events, Chef updates and guest replies, dashboard data, and role revocation.
+
+### 2026-12-14 — Guest Panel and operations integration
+
+The mounted routes use three portals across five workflows. Guests use `/guest/*` for their stay, requests, dining, orders, notifications, and hotel exploration. Admin manages tickets and the live map at `/admin/tickets` and `/admin/map`. Assigned staff work from `/admin/staff`, with team eligibility set by role and department. Front Desk checks guests in and out and can provision a unique login from `/admin/guests`. Chef publishes menus and handles orders at `/admin/dining`. The Super Admin portal inherits management tools and owns guest map publication at `/super-admin/guest-map`.
+
+| Workflow | Backend contract |
+| --- | --- |
+| Guest identity | `POST /api/auth/guest-login` accepts `{ loginId, password, roomNumber }` or `{ accessCode }`. Front Desk can create a stay login with `POST /api/stays/:id/guest-login`. JWTs authorize only the active stay and its assigned room. Checkout revokes REST access and disconnects the stay's sockets. Set `JWT_SECRET` explicitly in production. |
+| Requests | `GET /api/guest/my-room` and `GET /api/issues` return guest-safe data scoped by stay. `POST /api/guest/requests` accepts a written `title` and `description`, a required `submissionKey`, and an optional photo. The server routes clear matches through the issue catalog and sends ambiguous or unmatched requests to the configured Other issue team. An identical retry returns the existing ticket. Reusing a key with edited content returns `409`. Catalog-based `POST /api/issues` remains available for existing clients and operations. `PATCH /api/issues/:id/status` advances workflow stages. Admin uses `PATCH /api/issues/:id` to route and assign accepted tickets. |
+| Dining | `GET /api/dining/today` returns published menus and the guest's own orders. `PUT /api/dining/menus` saves a draft or publishes it. `PATCH /api/dining/menus/:id/publish` publishes or unpublishes a saved menu. Outside-service ordering is a separate service with distinct order windows, a cutoff, and fulfillment slots. Kitchen actions use `PATCH /api/dining/preorders/:id`. The guest suggestion response still accepts `{ accept: true/false }`. The guest UI also sends the shown proposal fields for stale-response detection. |
+| Notifications | `GET /api/guest/notifications` returns the inbox and unread count. `PATCH /api/guest/notifications/:id/read` records a read for the current stay. Notices are assembled from durable publication and progress records with stable IDs. Socket events refresh the inbox, while reload and reconnect recover stored updates. |
+| Guest map | Super Admin saves floor drafts, uploads raster assets and publishes floor snapshots under `/api/super-admin/guest-map`. `GET /api/guest/map` and `GET /api/guest/map/media/:id` expose published content to active stays. Import Hotel Builder geometry per floor or upload a structural JPEG, PNG or WebP. Facility positions are normalized to the displayed floor. Upload 2:1 equirectangular photos for interactive panoramas. Other facility photos appear in the gallery. |
+
+The ticket sequence is `open` (Reported), `accepted`, `assigned`, `on_the_way`, `in_progress`, and `resolved`. Earlier tickets can have assignment and acceptance in the opposite order. Their history remains available, and legacy unassigned work can be claimed by the responsible team. Assigned staff record travel, work, and resolution. Enter a guest-visible resolution on the team task. Existing resolution notes remain private. Staff and manager remediations still appear on the operational map.
+
+#### Safe setup
+
+1. Back up the target database before deployment. The new unique indexes require at most one active stay per room, one active stay per access code, and one account per populated guest login ID. Resolve existing conflicts from verified stay records if index creation fails. Earlier tickets without a stay link remain available to operations and stay out of the guest inbox.
+2. Run `npm.cmd run setup:guest` from the repository root against the intended database. This creates or reactivates the seven required catalog entries while retaining configured severity, SLA and routing on matching records. The default team for Other issue and Room service is Front Desk.
+3. For the fixed login, use a separate local database in a development shell. Old seeds can already have an active Room 201 stay. The command reports such a conflict and preserves that stay.
+
+   ```powershell
+   $env:MONGODB_URI = "mongodb://127.0.0.1:27017/hotel_guest_demo"
+   $env:ENABLE_GUEST_DEMO = "true"
+   npm.cmd run setup:guest -- --demo
+   npm.cmd run dev
+   ```
+
+   Open `/guest` and use login ID `user1`, password `12345678`, and room `201`. Keep the demo opt-in in the API process. The setup command and demo sessions are blocked in production. Front Desk can provision real guest accounts separately.
+
+4. Set the property UTC offset under Super Admin System Settings. Dining uses this offset for the hotel date, windows, and cutoffs. Configure the catalog's responsible teams, publish daily menus in Kitchen, and publish each public guest floor in Super Admin. Media changes take effect when that floor is republished. Removing a media reference revokes guest access once the asset is absent from every published floor. Media bytes remain in MongoDB for retained drafts and snapshots.
+
+Run `npm.cmd --prefix server test` with local MongoDB. The suite creates and removes a randomly named database and can take a test server URI via `GUEST_TEST_MONGODB_URI`. Run `node --test client/tests/guest.test.js client/tests/walk.test.js` and `npm.cmd run build` for the client checks. No real room map assets, property photos or panoramas are bundled with the publishing feature. The existing arrival walkthrough remains an architectural preview. The current settings model uses a fixed UTC offset. The existing dining schema has no pricing.
+
 ### 2026-12-14 — Guest walkthrough correction
 
 **Current experience.** The guest entry at [local demo /guest](http://localhost:5173/guest) opens the existing six-character stay login. The shared login page also sends successful guest sessions to `/guest/dashboard`. After the validated stay and room response, the guest sees a fullscreen scroll-controlled architectural preview. Scroll down to approach the resort, enter the lobby, open the door and reach the assigned room. Scroll up to reverse. A stationary scroll position holds the corresponding frame. The chapter marks, arrow control, keyboard and Skip walkthrough offer alternatives. Guests with reduced motion start at the concierge and can explicitly replay. The startup commands in the earlier entry still apply.

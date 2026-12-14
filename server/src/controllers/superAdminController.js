@@ -8,15 +8,17 @@ import MealPreorder from "../models/MealPreorder.js";
 import RolePermission from "../models/RolePermission.js";
 import Room from "../models/Room.js";
 import User, { STAFF_DEPARTMENTS, USER_ROLES } from "../models/User.js";
+import { issueLocation, issueTiming, issueSLAPolicy } from "../utils/issueOperations.js";
 import {
   ALL_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
   recordAudit,
+  refreshOperationsSockets,
 } from "../utils/permissions.js";
 
 export async function getOwnerAnalytics(_req, res) {
   try {
-    const [rooms, issues, staff, preorders] = await Promise.all([
+    const [rooms, issues, staff, preorders, policy] = await Promise.all([
       Room.find({ archived: { $ne: true }, kind: { $ne: "corridor" } }).lean(),
       Issue.find()
         .populate("room", "name floor status")
@@ -30,6 +32,7 @@ export async function getOwnerAnalytics(_req, res) {
         .select("name role department availability")
         .lean(),
       MealPreorder.find().select("status service date").lean(),
+      issueSLAPolicy(),
     ]);
 
     const totalRooms = rooms.length;
@@ -55,7 +58,7 @@ export async function getOwnerAnalytics(_req, res) {
     const topicCounts = new Map();
 
     for (const t of issues) {
-      const roomName = t.room?.name || "Unknown Room";
+      const roomName = issueLocation(t).name;
       roomIssueCounts.set(roomName, (roomIssueCounts.get(roomName) || 0) + 1);
       topicCounts.set(t.issue, (topicCounts.get(t.issue) || 0) + 1);
 
@@ -69,7 +72,7 @@ export async function getOwnerAnalytics(_req, res) {
         assignedWithTime += 1;
       }
 
-      if (t.escalated) {
+      if (issueTiming(t, policy.defaultMinutes).overdue) {
         overdueCount += 1;
       }
 
@@ -120,8 +123,8 @@ export async function getOwnerAnalytics(_req, res) {
           }
         }
 
-        const limitMs = (t.catalogEntry?.timeLimitMinutes ?? 30) * 60 * 1000;
-        if (!t.escalated && durMs <= limitMs) {
+        const limitMs = issueTiming(t, policy.defaultMinutes).slaTargetMinutes * 60000;
+        if (durMs <= limitMs) {
           slaCompliantCount += 1;
         }
 
@@ -315,7 +318,10 @@ export async function updateAdminOrStaffAccount(req, res) {
       target.active = req.body.active;
     }
 
+    const accessChanged = ["role", "active", "department"].some((field) => target.isModified(field));
     await target.save();
+    if (accessChanged) refreshOperationsSockets(req.app.get("io"), "ops-user:" + target.id);
+    req.app.get("io")?.to("ticket-managers").emit("staff:changed");
     await recordAudit({
       req,
       actionType: "USER_UPDATED",
@@ -340,19 +346,11 @@ export async function updateAdminOrStaffAccount(req, res) {
 
 export async function listRolePermissions(_req, res) {
   try {
-    const existing = await RolePermission.find().sort({ role: 1 }).lean();
-    if (existing.length === 0) {
-      const seeded = await RolePermission.insertMany(
-        Object.entries(DEFAULT_ROLE_PERMISSIONS).map(([role, cfg]) => ({
-          role,
-          label: cfg.label,
-          permissions: cfg.permissions,
-          locked: cfg.locked,
-        })),
-      );
-      return res.json({ allPermissions: ALL_PERMISSIONS, roles: seeded });
-    }
-    return res.json({ allPermissions: ALL_PERMISSIONS, roles: existing });
+    const existing = await RolePermission.find().lean();
+    const byRole = new Map(existing.map((entry) => [entry.role, entry]));
+    const roles = Object.entries(DEFAULT_ROLE_PERMISSIONS).map(([role, defaults]) =>
+      ({ role, ...defaults, ...byRole.get(role) }));
+    return res.json({ allPermissions: ALL_PERMISSIONS, roles });
   } catch (error) {
     return res.status(500).json({ error: error.message || "Failed to load role permissions." });
   }
@@ -360,6 +358,7 @@ export async function listRolePermissions(_req, res) {
 
 export async function updateRolePermissions(req, res) {
   const { role } = req.params;
+  if (!Object.hasOwn(DEFAULT_ROLE_PERMISSIONS, role)) return res.status(404).json({ error: "Role not found." });
   if (role === "super_admin" || role === "guest_stay") {
     return res.status(403).json({
       error: `Role "${role}" security policy is locked and cannot be downgraded or altered.`,
@@ -375,12 +374,13 @@ export async function updateRolePermissions(req, res) {
     const updated = await RolePermission.findOneAndUpdate(
       { role },
       {
-        permissions: filtered,
-        updatedByName: req.user?.name || "Super Admin",
+        $set: { permissions: filtered, updatedByName: req.user?.name || "Super Admin" },
+        $setOnInsert: { label: DEFAULT_ROLE_PERMISSIONS[role].label },
       },
-      { new: true, upsert: true },
+      { new: true, upsert: true, runValidators: true },
     );
 
+    refreshOperationsSockets(req.app.get("io"), "ops-role:" + role);
     await recordAudit({
       req,
       actionType: "ROLE_PERMISSION_UPDATED",
@@ -437,6 +437,13 @@ export async function updateHotelSettings(req, res) {
     }
     if (Number.isFinite(Number(req.body?.defaultSlaMinutes))) {
       update.defaultSlaMinutes = Math.max(5, Number(req.body.defaultSlaMinutes));
+    }
+    if (req.body?.timezoneOffsetMinutes !== undefined) {
+      const offset = req.body.timezoneOffsetMinutes;
+      if (!Number.isInteger(offset) || offset < -720 || offset > 840) {
+        return res.status(400).json({ error: "Timezone offset must be an integer between -720 and 840 minutes." });
+      }
+      update.timezoneOffsetMinutes = offset;
     }
     if (typeof req.body?.allowGuestCustomDining === "boolean") {
       update.allowGuestCustomDining = req.body.allowGuestCustomDining;

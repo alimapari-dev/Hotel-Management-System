@@ -8,7 +8,9 @@
   "scripts": {
     "dev": "node --watch-path=src --env-file=.env src/index.js",
     "start": "node --env-file=.env src/index.js",
-    "seed": "node --env-file=.env src/seed.js"
+    "seed": "node --env-file=.env src/seed.js",
+    "setup:guest": "node --env-file-if-exists=.env src/setupGuest.js",
+    "test": "node --test tests/guest.integration.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

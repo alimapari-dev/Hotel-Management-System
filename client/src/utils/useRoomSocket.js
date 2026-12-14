@@ -14,8 +14,16 @@ export function useRoomSocket({
   onPreorderCreated,
   onPreorderUpdated,
   onReconnect,
+  onSessionEnded,
+  onGuestMenuChanged,
+  onGuestMapChanged,
+  onSessionReady,
+  onStayChanged,
+  onIssueQueueChanged,
+  onRoomIssuesChanged,
+  onStaffChanged,
 } = {}) {
-  const { token } = useAuth();
+  const { token, refreshIdentity } = useAuth();
   const [isConnected, setIsConnected] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
 
@@ -25,6 +33,7 @@ export function useRoomSocket({
 
   const handlersRef = useRef({});
   handlersRef.current = {
+    refreshIdentity,
     onStatusChanged,
     onIssueCreated,
     onIssueUpdated,
@@ -35,6 +44,14 @@ export function useRoomSocket({
     onPreorderCreated,
     onPreorderUpdated,
     onReconnect,
+    onSessionEnded,
+    onGuestMenuChanged,
+    onGuestMapChanged,
+    onSessionReady,
+    onStayChanged,
+    onIssueQueueChanged,
+    onRoomIssuesChanged,
+    onStaffChanged,
   };
 
   useEffect(() => {
@@ -51,17 +68,39 @@ export function useRoomSocket({
       setIsConnected(true);
       setIsReconnecting(false);
 
-      if (wasDisconnectedRef.current) {
-        wasDisconnectedRef.current = false;
-        handlersRef.current.onReconnect?.();
-      }
       hasConnectedOnceRef.current = true;
     });
 
+    socket.on("session:ready", () => {
+      if (wasDisconnectedRef.current) {
+        wasDisconnectedRef.current = false;
+        handlersRef.current.onReconnect?.();
+      } else {
+        handlersRef.current.onSessionReady?.();
+      }
+    });
+    socket.on("guest:session_ended", () => handlersRef.current.onSessionEnded?.());
+    socket.on("guest:menu_changed", () => handlersRef.current.onGuestMenuChanged?.());
+    socket.on("guest:map_changed", () => handlersRef.current.onGuestMapChanged?.());
+    socket.on("stay:checked_in", () => handlersRef.current.onStayChanged?.());
+    socket.on("stay:checked_out", () => handlersRef.current.onStayChanged?.());
+
+    let refreshOnDisconnect = false;
+    socket.on("ops:authorization_changed", () => {
+      refreshOnDisconnect = true;
+      handlersRef.current.refreshIdentity();
+    });
+    socket.on("issue:queue_changed", () => handlersRef.current.onIssueQueueChanged?.());
+    socket.on("issue:map_changed", () => handlersRef.current.onRoomIssuesChanged?.());
+    socket.on("staff:changed", () => handlersRef.current.onStaffChanged?.());
     socket.on("disconnect", () => {
       setIsConnected(false);
       wasDisconnectedRef.current = true;
       setIsReconnecting(true);
+      if (refreshOnDisconnect) {
+        refreshOnDisconnect = false;
+        socket.connect();
+      }
     });
 
     socket.on("connect_error", () => {

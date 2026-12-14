@@ -1,11 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, BedDouble, BellRing, Box, Compass, KeyRound, LogOut, Map, Utensils, X } from "lucide-react";
+import { ArrowRight, BedDouble, Bell, BellRing, Box, Compass, KeyRound, LogOut, Map, MapPin, Utensils, X } from "lucide-react";
 import { useAuth } from "../../utils/auth.jsx";
 import { getApiErrorMessage } from "../../utils/api.js";
 import ProtectedRoute from "../ProtectedRoute.jsx";
 import { useStay } from "./stay.js";
 import { IssueForm, Tickets, topics } from "./Requests.jsx";
+import Explore from "./Explore.jsx";
+import Notifications from "./Notifications.jsx";
+import { submissionFor, ticketLabels } from "./serviceAdapter.js";
 import { Dining, Orders } from "./Dining.jsx";
 import { RoomView, webGL } from "./Room.jsx";
 import { IssueSymbolIcon, getIssueIconKind } from "../IssueSymbol.jsx";
@@ -20,18 +23,20 @@ const tabs = [
   ["", "My room", BedDouble],
   ["tickets", "Requests", BellRing],
   ["dining", "Dining", Utensils],
+  ["explore", "Explore", MapPin],
 ];
 
 // Old URLs (from the walkthrough, toasts and earlier links) that now point at a tab.
-const aliases = { room: "", stay: "", dashboard: "", concierge: "", notifications: "tickets" };
-const pages = ["", "tickets", "dining", "orders", "report-issue", "arrival"];
+const aliases = { room: "", stay: "", dashboard: "", concierge: "" };
+const pages = ["", "tickets", "dining", "orders", "report-issue", "arrival", "explore", "notifications", "account"];
 
-const statusText = (s) => s.replaceAll("_", " ");
+const statusText = (s) => ticketLabels[s] || s.replaceAll("_", " ");
 
 function Login() {
   const { guestLogin, isAuthenticated, logout, homeRoute } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [mode, setMode] = useState("credentials");
   const navigate = useNavigate();
 
   async function enter(e) {
@@ -39,7 +44,9 @@ function Login() {
     setBusy(true);
     setError("");
     try {
-      await guestLogin(e.currentTarget.code.value.trim().toUpperCase());
+      const fields = Object.fromEntries(new FormData(e.currentTarget));
+      if (fields.accessCode) fields.accessCode = fields.accessCode.trim().toUpperCase();
+      await guestLogin(fields);
       navigate("/guest", { replace: true });
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not verify your stay code."));
@@ -70,20 +77,40 @@ function Login() {
         ) : (
           <form onSubmit={enter}>
             <h1>Guest access</h1>
-            <p>Enter the 6-character code from your check-in.</p>
-            <label htmlFor="ga-code">Stay code</label>
-            <input
-              id="ga-code"
-              className="ga-code"
-              name="code"
-              required
-              autoFocus
-              autoComplete="one-time-code"
-              autoCapitalize="characters"
-              spellCheck={false}
-              minLength={6}
-              maxLength={6}
-            />
+            <div className="ga-seg" role="group" aria-label="Sign-in method">
+              <button type="button" aria-pressed={mode === "credentials"} onClick={() => { setMode("credentials"); setError(""); }}>
+                Login ID
+              </button>
+              <button type="button" aria-pressed={mode === "code"} onClick={() => { setMode("code"); setError(""); }}>
+                Stay code
+              </button>
+            </div>
+            {mode === "credentials" ? (
+              <>
+                <label htmlFor="ga-id">Login ID</label>
+                <input id="ga-id" name="loginId" required autoComplete="username" maxLength={100} />
+                <label htmlFor="ga-pass">Password</label>
+                <input id="ga-pass" name="password" type="password" required autoComplete="current-password" />
+                <label htmlFor="ga-room">Room number</label>
+                <input id="ga-room" name="roomNumber" required maxLength={100} />
+              </>
+            ) : (
+              <>
+                <label htmlFor="ga-code">Stay code</label>
+                <input
+                  id="ga-code"
+                  className="ga-code"
+                  name="accessCode"
+                  required
+                  autoFocus
+                  autoComplete="one-time-code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  minLength={6}
+                  maxLength={6}
+                />
+              </>
+            )}
             {error && (
               <p className="ga-error" role="alert">
                 {error}
@@ -92,7 +119,7 @@ function Login() {
             <button disabled={busy} className="ga-btn ga-wide">
               {busy ? "Checking..." : "Open my stay"} <ArrowRight />
             </button>
-            <small>No code? Ask the front desk.</small>
+            <small>Need help signing in? Ask the front desk.</small>
           </form>
         )}
       </section>
@@ -105,6 +132,7 @@ function Visual({ home, post, offline }) {
   const [focus, select] = useState(null);
   const [flat, setFlat] = useState(() => !webGL());
   const [busy, setBusy] = useState("");
+  const attempts = useRef({});
   const { showSuccess, showError } = useToast();
   const amenity = home.room.amenities[focus];
   const category = amenity ? topics[amenity.type] : "Cleaning";
@@ -115,11 +143,16 @@ function Visual({ home, post, offline }) {
   async function send(c) {
     setBusy(c._id);
     try {
-      const res = await post(
-        "/api/issues",
-        { roomId: home.room._id, catalogEntryId: c._id, amenity: amenity?.type || "", note: "", imageUrl: "" },
-        "home",
-      );
+      // One key per option, so a retry of the same tap is recognised and not filed twice.
+      attempts.current[c._id] ||= { current: null };
+      const where = amenity ? `the ${amenity.type}` : "the room";
+      const payload = submissionFor(attempts.current[c._id], {
+        title: c.issue,
+        description: `Reported from the room view: ${c.issue} (${where}).`,
+        ...(amenity ? { amenity: amenity.type } : {}),
+        ...(c.allowsCustomTitle ? {} : { catalogEntryId: c._id }),
+      });
+      const res = await post("/api/guest/requests", payload, "home");
       if (res) showSuccess(`Sent: ${c.issue}. The team has been notified.`);
     } catch (err) {
       showError(err.message);
@@ -212,21 +245,31 @@ function App({ page }) {
   return (
     <div className="ga ga-app">
       <header className="ga-top">
-        <div>
+        <Link to="/guest/account" className="ga-who" aria-label="My account">
           <strong>{home?.hotelName || "Guest services"}</strong>
           {home && <small>{home.room.name}</small>}
+        </Link>
+        <div className="ga-row">
+          <Link
+            to="/guest/notifications"
+            className="ga-iconbtn ga-bell"
+            aria-label={"Notifications" + (data.inbox?.unreadCount ? `, ${data.inbox.unreadCount} unread` : "")}
+          >
+            <Bell />
+            {data.inbox?.unreadCount > 0 && <span>{data.inbox.unreadCount}</span>}
+          </Link>
+          <button
+            className="ga-iconbtn"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={() => {
+              logout();
+              navigate("/guest", { replace: true });
+            }}
+          >
+            <LogOut />
+          </button>
         </div>
-        <button
-          className="ga-iconbtn"
-          aria-label="Sign out"
-          title="Sign out"
-          onClick={() => {
-            logout();
-            navigate("/guest", { replace: true });
-          }}
-        >
-          <LogOut />
-        </button>
       </header>
 
       <nav className="ga-tabs" aria-label="Guest sections">
@@ -263,6 +306,17 @@ function App({ page }) {
             {page === "dining" && <Dining {...data} />}
             {page === "orders" && <Orders {...data} />}
             {page === "report-issue" && <IssueForm {...data} initial={state || {}} />}
+            {page === "explore" && <Explore mapRevision={data.mapRevision} />}
+            {page === "notifications" && <Notifications {...data} />}
+            {page === "account" && (
+              <section className="lr-record">
+                <h1>My account</h1>
+                <p>
+                  {home.guestName} · {home.room.name} · Floor {home.room.floor}
+                </p>
+                <p>Checked in {new Date(home.checkIn).toLocaleDateString()}</p>
+              </section>
+            )}
           </>
         )}
       </main>

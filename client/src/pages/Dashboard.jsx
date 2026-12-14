@@ -1,247 +1,216 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import PortalLayout from "../components/PortalLayout.jsx";
-import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
-import { ROOM_STATUS_OPTIONS } from "../utils/roomGeometry.js";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
+import { ROOM_STATUS_OPTIONS } from "../utils/roomGeometry.js";
+import { elapsedFor, formatDuration, slaText } from "../utils/operationsTime.js";
+import { ticketLabels } from "../components/guest/serviceAdapter.js";
+import "./operations.css";
 
-function formatTimeAgo(isoString) {
-  const diffSec = Math.max(
-    0,
-    Math.floor((Date.now() - new Date(isoString).getTime()) / 1000),
-  );
-  if (diffSec < 10) return "just now";
-  if (diffSec < 60) return `${diffSec}s ago`;
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.floor(mins / 60);
-  return `${hrs}h ago`;
+const ticketRoute = "/admin/tickets";
+const staffRoute = "/admin/staff";
+const diningRoute = "/admin/dining";
+const roomRoute = "/admin/rooms";
+const diningStatuses = ["pending", "suggested", "confirmed", "preparing", "ready", "served", "declined"];
+const activityLink = (item, admin) => item.ticketId ? ticketRoute + "?ticket=" + item.ticketId :
+  item.orderId && admin ? diningRoute + "?order=" + item.orderId : item.roomId ? roomRoute : null;
+
+function Counts({ rows, parameter }) {
+  if (!rows.length) return <p className="page-subtitle">No unresolved tickets.</p>;
+  return <ul className="ops-counts">{rows.map(({ label, count }) => (
+    <li key={label}><Link to={ticketRoute + "?" + new URLSearchParams({ [parameter]: label, active: "true" })}>{label}</Link><strong>{count}</strong></li>
+  ))}</ul>;
 }
 
 export default function Dashboard() {
   const { isAdmin } = useAuth();
-  const { showSuccess, showError } = useToast();
-
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
   const [error, setError] = useState("");
-  const [togglingSim, setTogglingSim] = useState(false);
-  const [, setTick] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(Date.now());
+  const [clockOffset, setClockOffset] = useState(0);
+  const [toggle, setToggle] = useState(false);
+  const pending = useRef(null);
+  const refreshTimer = useRef(null);
 
-  const loadSummary = useCallback(
-    async ({ silent = false } = {}) => {
-      try {
-        if (!silent) setLoading(true);
-        setError("");
-        const { data } = await api.get("/api/dashboard/summary");
-        setSummary(data);
-      } catch (err) {
-        const msg = getApiErrorMessage(err, "Could not load dashboard.");
-        setError(msg);
-        if (silent) showError(msg);
-      } finally {
-        if (!silent) setLoading(false);
+  const load = useCallback(async () => {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    try {
+      const { data: summary } = await api.get("/api/dashboard/summary", { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setData(summary);
+      setClockOffset(Date.parse(summary.serverNow) - Date.now());
+      setError("");
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        if ([401, 403].includes(err.response?.status)) setData(null);
+        setError(getApiErrorMessage(err, "Could not load the operations dashboard."));
       }
-    },
-    [showError],
-  );
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  const queueRefresh = useCallback(() => {
+    if (refreshTimer.current) return;
+    refreshTimer.current = setTimeout(() => {
+      refreshTimer.current = null;
+      load();
+    }, 200);
+  }, [load]);
 
   useEffect(() => {
-    loadSummary();
-    const timer = setInterval(() => setTick((n) => n + 1), 15000);
-    return () => clearInterval(timer);
-  }, [loadSummary]);
+    load();
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    const refresh = setInterval(() => { if (!document.hidden) queueRefresh(); }, 30000);
+    window.addEventListener("online", queueRefresh);
+    return () => {
+      pending.current?.abort();
+      clearInterval(clock);
+      clearInterval(refresh);
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
+      window.removeEventListener("online", queueRefresh);
+    };
+  }, [load, queueRefresh]);
 
-  const { isReconnecting } = useRoomSocket({
-    onStatusChanged: () => loadSummary({ silent: true }),
-    onIssueCreated: () => loadSummary({ silent: true }),
-    onIssueUpdated: () => loadSummary({ silent: true }),
-    onIssueEscalated: ({ message }) => {
-      showError(message || "Issue escalated!");
-      loadSummary({ silent: true });
-    },
-    onActivityNew: (entry) => {
-      setSummary((prev) =>
-        prev
-          ? {
-              ...prev,
-              activities: [
-                entry,
-                ...(prev.activities || []).filter((a) => a.id !== entry.id),
-              ].slice(0, 40),
-            }
-          : prev,
-      );
-    },
-    onReconnect: async () => {
-      await loadSummary({ silent: true });
-      showSuccess("Reconnected. Dashboard synced.");
-    },
+  const { isConnected, isReconnecting } = useRoomSocket({
+    onActivityNew: queueRefresh,
+    onStatusChanged: queueRefresh,
+    onStayChanged: queueRefresh,
+    onStaffChanged: queueRefresh,
+    onReconnect: queueRefresh,
+    onSessionReady: queueRefresh,
   });
 
-  async function handleToggleSimulation() {
-    const running = Boolean(summary?.simulationRunning);
+  async function changeSimulation() {
+    setToggle(true);
     try {
-      setTogglingSim(true);
-      const endpoint = running
-        ? "/api/dashboard/simulation/stop"
-        : "/api/dashboard/simulation/start";
-      const { data } = await api.post(endpoint);
-      setSummary((prev) =>
-        prev ? { ...prev, simulationRunning: Boolean(data.running) } : prev,
-      );
-      showSuccess(
-        data.running ? "Simulation mode started." : "Simulation mode stopped.",
-      );
+      await api.post("/api/dashboard/simulation/" + (data.simulationRunning ? "stop" : "start"));
+      await load();
     } catch (err) {
-      showError(getApiErrorMessage(err, "Could not toggle simulation."));
+      setError(getApiErrorMessage(err, "Could not change simulation mode."));
     } finally {
-      setTogglingSim(false);
+      setToggle(false);
     }
   }
 
-  return (
-    <PortalLayout
-      panel="admin"
-      title="Operations Dashboard"
-      subtitle="Real-time hotel occupancy, ticket queues, staff readiness, and dining alerts"
-      reconnecting={isReconnecting}
-      actions={
-        isAdmin && (
-          <button
-            type="button"
-            className={`editor-btn ${summary?.simulationRunning ? "editor-btn-danger" : ""}`}
-            disabled={togglingSim}
-            onClick={handleToggleSimulation}
-          >
-            {summary?.simulationRunning ? "Stop Simulation" : "Simulation Mode"}
-          </button>
-        )
-      }
-    >
-      <div className="page-container">
-        {error && (
-          <div className="editor-error-banner" role="alert">
-            {error}
-          </div>
-        )}
+  const hotelNowMs = now + clockOffset;
+  const metrics = data && [
+    ["Unresolved tickets", data.totalOpenIssues, ticketRoute + "?active=true"],
+    ["SLA overdue", data.overdueTickets, ticketRoute + "?active=true&overdue=true"],
+    ["Unassigned", data.unassignedTickets, ticketRoute + "?active=true&unassigned=true"],
+    ["Available staff", data.availableStaff + " / " + data.totalStaff, staffRoute],
+    ["Occupied rooms", data.occupiedRooms + " / " + data.totalRooms, roomRoute],
+    ["Pending kitchen orders", data.pendingFoodOrders, isAdmin ? diningRoute : "#kitchen-summary"],
+  ];
 
-        {loading || !summary ? (
-          <p className="rooms-empty">Loading dashboard…</p>
-        ) : (
-          <>
-            <section className="kpi-grid">
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Total Rooms</span>
-                <strong className="kpi-value">{summary.totalRooms ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Occupied Rooms</span>
-                <strong className="kpi-value">{summary.occupiedRooms ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Available Rooms</span>
-                <strong className="kpi-value">{summary.availableRooms ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Rooms Needing Attention</span>
-                <strong className="kpi-value">{summary.roomsRequiringAttention ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Active Tickets</span>
-                <strong className="kpi-value">{summary.totalOpenIssues ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Unassigned Tickets</span>
-                <strong className="kpi-value">{summary.unassignedTickets ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Overdue Tickets</span>
-                <strong className="kpi-value">{summary.overdueTickets ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Resolved Tickets</span>
-                <strong className="kpi-value">{summary.resolvedCount ?? 0}</strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Available Staff</span>
-                <strong className="kpi-value">
-                  {summary.availableStaff ?? 0} / {summary.totalStaff ?? 0}
-                </strong>
-              </div>
-              <div className="kpi-card glass-card">
-                <span className="kpi-label">Pending Food Orders</span>
-                <strong className="kpi-value">{summary.pendingFoodOrders ?? 0}</strong>
-              </div>
-            </section>
+  return <PortalLayout panel="admin" title="Operations Dashboard" reconnecting={isReconnecting}
+    actions={isAdmin && data?.simulationEnabled && (
+      <button type="button" className="btn-ghost-sm" onClick={changeSimulation} disabled={toggle}>
+        {data.simulationRunning ? "Stop demo simulation" : "Start demo simulation"}
+      </button>
+    )}>
+    <div className="ops-dashboard">
+      <nav className="row-actions ops-shortcuts" aria-label="Operations shortcuts">
+        <Link to={ticketRoute} className="btn-ghost-sm">Tickets</Link>
+        <Link to={staffRoute} className="btn-ghost-sm">Staff and tasks</Link>
+        <Link to={roomRoute} className="btn-ghost-sm">Rooms</Link>
+        <Link to="/admin/map" className="btn-ghost-sm">Live map</Link>
+        {isAdmin && <Link to={diningRoute} className="btn-ghost-sm">Dining</Link>}
+      </nav>
+      {loading && <p role="status">Loading operations data…</p>}
+      {data && !isConnected && <p role="status" className="ops-notice">Live connection unavailable. Showing the last successful refresh.</p>}
+      {error && <div role="alert" className="editor-error-banner">{error} <button type="button" onClick={load}>Retry</button></div>}
+      {data && <>
+        <section className="kpi-grid" aria-label="Operations totals">
+          {metrics.map(([label, value, to]) => to.startsWith("#") ? (
+            <a key={label} className="kpi-card glass-card" href={to}><span className="kpi-label">{label}</span><strong className="kpi-value">{value}</strong></a>
+          ) : (
+            <Link key={label} className="kpi-card glass-card" to={to}><span className="kpi-label">{label}</span><strong className="kpi-value">{value}</strong></Link>
+          ))}
+        </section>
 
-            <section className="panel-card">
-              <h2>Rooms by Status ({summary.totalRooms} total)</h2>
-              <div className="metric-grid">
-                {ROOM_STATUS_OPTIONS.map((opt) => (
-                  <div
-                    key={opt.value}
-                    className="metric-card"
-                    style={{ borderTopColor: opt.color }}
-                  >
-                    <span className="metric-label">
-                      <opt.Icon size={15} aria-hidden="true" /> {opt.label}
-                    </span>
-                    <strong className="metric-value">
-                      {summary.roomCountsByStatus?.[opt.value] ?? 0}
-                    </strong>
-                  </div>
-                ))}
-              </div>
-            </section>
+        <section className="panel-card">
+          <div className="card-header-row"><h2>Unresolved ticket queue</h2><Link to={ticketRoute + "?active=true"}>All unresolved tickets</Link></div>
+          {data.ticketQueue.length ? <div className="table-wrap" tabIndex={0} aria-label="Unresolved ticket queue"><table className="data-table">
+            <thead><tr><th>Ticket and request</th><th>Location</th><th>Priority and status</th><th>Team and assignee</th><th>Elapsed</th><th>SLA</th></tr></thead>
+            <tbody>{data.ticketQueue.map((ticket) => <tr key={ticket.id}>
+              <td><Link to={ticketRoute + "?ticket=" + ticket.id}>{ticket.reference || ticket.id.slice(-6)}</Link><small className="block-muted">{ticket.title}</small></td>
+              <td>{ticket.location.name}<small className="block-muted">{ticket.location.floor == null ? "" : "Floor " + ticket.location.floor}</small></td>
+              <td><span className={"pill pill-" + ticket.priority}>{ticket.priority}</span><small className="block-muted">{ticketLabels[ticket.status]}</small></td>
+              <td>{ticket.team}<small className="block-muted">{ticket.assignee || "Unassigned"}</small></td>
+              <td>{formatDuration(elapsedFor(ticket, hotelNowMs))}</td>
+              <td className={hotelNowMs >= Date.parse(ticket.slaDueAt) ? "ops-overdue" : ""}>
+                {slaText(ticket, hotelNowMs)}<small className="block-muted">{ticket.slaTargetMinutes} min target</small>
+              </td>
+            </tr>)}</tbody>
+          </table></div> : <p className="page-subtitle">No unresolved tickets.</p>}
+        </section>
 
-            <section className="dashboard-split">
-              <div className="panel-card">
-                <h2>Open Issues by Severity ({summary.totalOpenIssues})</h2>
-                <div className="metric-grid severity-grid">
-                  {["low", "medium", "high", "critical"].map((sev) => (
-                    <div key={sev} className="metric-card">
-                      <span className={`sev-pill sev-${sev}`}>{sev}</span>
-                      <strong className="metric-value">
-                        {summary.openIssuesBySeverity?.[sev] ?? 0}
-                      </strong>
-                    </div>
-                  ))}
-                </div>
-                <div className="resolution-kpi">
-                  <span>Average Resolution Time</span>
-                  <strong>
-                    {summary.averageResolutionMinutes !== null
-                      ? `${summary.averageResolutionMinutes} min (${summary.resolvedCount} resolved)`
-                      : "No resolved issues yet"}
-                  </strong>
-                </div>
-              </div>
+        <div className="ops-breakdowns">
+          <section className="panel-card"><h2>Priority</h2>
+            <Counts parameter="priority" rows={Object.entries(data.openIssuesBySeverity).map(([label, count]) => ({ label, count }))} /></section>
+          <section className="panel-card"><h2>Category</h2><Counts parameter="category" rows={data.openIssuesByCategory} /></section>
+          <section className="panel-card"><h2>Responsible team</h2><Counts parameter="team" rows={data.openIssuesByTeam} /></section>
+          <section className="panel-card"><h2>Location</h2>
+            {data.openIssuesByLocation.length ? <ul className="ops-counts">{data.openIssuesByLocation.map((location) => (
+              <li key={location.key}><Link to={ticketRoute + "?" + new URLSearchParams({
+                location: location.name, ...(location.floor == null ? {} : { floor: location.floor }), active: "true",
+              })}>{location.name}{location.floor == null ? "" : " · F" + location.floor}</Link><strong>{location.count}</strong></li>
+            ))}</ul> : <p className="page-subtitle">No unresolved tickets.</p>}
+          </section>
+        </div>
 
-              <div className="panel-card">
-                <h2>Live Activity Feed & Notifications</h2>
-                {(!summary.activities || summary.activities.length === 0) ? (
-                  <p className="page-subtitle">
-                    No activity recorded yet. Change a status, check in a guest, or start Simulation mode.
-                  </p>
-                ) : (
-                  <ul className="activity-feed">
-                    {summary.activities.map((entry) => (
-                      <li key={entry.id} className="activity-item">
-                        <span className="activity-msg">{entry.message}</span>
-                        <span className="activity-time">
-                          {formatTimeAgo(entry.createdAt)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </section>
-          </>
-        )}
-      </div>
-    </PortalLayout>
-  );
+        <div className="ops-breakdowns ops-breakdowns-wide">
+          <section className="panel-card">
+            <div className="card-header-row"><h2>Staff workload</h2><Link to={staffRoute}>Team tasks</Link></div>
+            {data.staffWorkload.length ? <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>Staff</th><th>Availability</th><th>Active</th><th>Overdue</th></tr></thead>
+              <tbody>{data.staffWorkload.map((person) => <tr key={person.id}>
+                <td>{person.name}<small className="block-muted">{person.team}</small></td>
+                <td>{person.availability.replaceAll("_", " ")}</td><td>{person.active}</td><td>{person.overdue}</td>
+              </tr>)}</tbody>
+            </table></div> : <p className="page-subtitle">No active staff accounts.</p>}
+          </section>
+          <section className="panel-card" id="kitchen-summary">
+            <div className="card-header-row"><h2>Kitchen · {data.hotelDate}</h2>{isAdmin && <Link to={diningRoute}>Kitchen queue</Link>}</div>
+            <ul className="ops-counts">{diningStatuses.map((status) => (
+              <li key={status}><span>{status}</span><strong>{data.kitchen.statuses.find((item) => item.label === status)?.count || 0}</strong></li>
+            ))}</ul>
+            <p>{data.kitchen.delayed} active {data.kitchen.delayed === 1 ? "order" : "orders"} past the service time</p>
+            {data.kitchen.orders.length > 0 && <ul className="ops-counts">{data.kitchen.orders.map((order) => (
+              <li key={order.id}>
+                <Link to={diningRoute + "?order=" + order.id + "&date=" + data.hotelDate}>{order.reference} · {order.roomName} · {order.dish}</Link>
+                <span>{order.status}</span>
+              </li>
+            ))}</ul>}
+            {!data.kitchen.statuses.length && <p className="page-subtitle">No kitchen orders for this hotel date.</p>}
+          </section>
+        </div>
+
+        <div className="ops-breakdowns ops-breakdowns-wide">
+          <section className="panel-card"><div className="card-header-row"><h2>Room status</h2><Link to={roomRoute}>Manage rooms</Link></div>
+            <ul className="ops-counts">{ROOM_STATUS_OPTIONS.map((option) => (
+              <li key={option.value}><span>{option.label}</span><strong>{data.roomCountsByStatus[option.value] || 0}</strong></li>
+            ))}</ul>
+            <p>{data.roomsRequiringAttention} rooms need attention</p>
+            <p>{data.resolvedCount} tickets resolved{data.averageResolutionMinutes != null && " · " + data.averageResolutionMinutes + " min average"}</p>
+          </section>
+          <section className="panel-card"><h2>Recent activity</h2>
+            {data.activities.length ? <ul className="activity-feed">{data.activities.map((item) => {
+              const href = activityLink(item, isAdmin);
+              return <li key={item.id} className="activity-item">{href ? <Link to={href}>{item.message}</Link> : <span>{item.message}</span>}
+                <time dateTime={item.createdAt} className="activity-time">{new Date(item.createdAt).toLocaleString()}</time>
+              </li>;
+            })}</ul> : <p className="page-subtitle">No operations activity has been recorded.</p>}
+          </section>
+        </div>
+      </>}
+    </div>
+  </PortalLayout>;
 }

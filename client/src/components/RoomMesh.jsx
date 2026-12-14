@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
+import { Edges, Html } from "@react-three/drei";
 import earcut from "earcut";
 import * as THREE from "three";
 import { getRoomStatusMeta } from "../utils/roomGeometry.js";
@@ -134,20 +134,20 @@ export default function RoomMesh({
 
   useFrame((state) => {
     const pulse = isPulsing
-      ? 0.26 + 0.24 * Math.sin(state.clock.elapsedTime * 3.5)
+      ? 0.45 + 0.35 * Math.sin(state.clock.elapsedTime * 3.5)
       : selected
-        ? 0.34
-        : 0.16;
+        ? 0.8
+        : 0.42;
 
     if (floorMaterialRef.current) {
       floorMaterialRef.current.emissiveIntensity = pulse;
     }
 
     const wallPulse = isPulsing
-      ? 0.16 + 0.16 * Math.sin(state.clock.elapsedTime * 3.5)
+      ? 0.35 + 0.3 * Math.sin(state.clock.elapsedTime * 3.5)
       : selected
-        ? 0.16
-        : 0.05;
+        ? 0.6
+        : 0.3;
 
     for (const mat of wallMaterialRefs.current) {
       if (mat) {
@@ -236,7 +236,7 @@ export default function RoomMesh({
         <mesh geometry={floorGeometry} receiveShadow>
           <meshStandardMaterial
             ref={floorMaterialRef}
-            color={displayColor}
+            color="#2a2230"
             emissive={displayColor}
             emissiveIntensity={0.16}
             roughness={0.78}
@@ -283,19 +283,23 @@ export default function RoomMesh({
             key={wall.key}
             position={[wall.midX, wallHeight / 2, wall.midZ]}
             rotation={[0, wall.angle, 0]}
-            castShadow
-            receiveShadow
           >
             <boxGeometry args={[wall.length, wallHeight, WALL_THICKNESS]} />
+            {/* Glass walls tinted by status, with a crisp outline so the room shape stays readable */}
             <meshStandardMaterial
               ref={(el) => {
                 wallMaterialRefs.current[idx] = el;
               }}
               color={displayColor}
               emissive={displayColor}
-              emissiveIntensity={0.05}
-              roughness={0.75}
+              emissiveIntensity={0.3}
+              transparent
+              opacity={0.24}
+              roughness={0.2}
+              depthWrite={false}
+              side={THREE.DoubleSide}
             />
+            <Edges color={displayColor} />
           </mesh>
         );
       })}
@@ -375,7 +379,7 @@ export default function RoomMesh({
               style={{ backgroundColor: statusMeta.color }}
               title={statusMeta.label}
             >
-              {statusMeta.icon}
+              <statusMeta.Icon size={11} strokeWidth={2.6} aria-hidden="true" />
             </span>
             <span>{room.name}</span>
             {selected && <span className="room-3d-selected-tag">Selected</span>}

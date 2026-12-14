@@ -45,6 +45,7 @@ export function useStay() {
             accessCode,
             tickets,
             room: data.room,
+            hotelName: data.hotelName || "Your hotel",
             catalog: data.catalog.filter((c) => c.active),
           });
         } else {

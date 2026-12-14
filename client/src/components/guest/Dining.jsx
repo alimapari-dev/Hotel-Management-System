@@ -93,7 +93,7 @@ function Menu({ food, menu, post, offline }) {
     <div className="lr-split">
       <div>
         <h2>
-          {menu.serviceStartTime} – {menu.serviceEndTime}
+          {menu.serviceStartTime} to {menu.serviceEndTime}
         </h2>
         <div className="lr-chips">
           {Object.entries(diets).map(([key, value]) => (

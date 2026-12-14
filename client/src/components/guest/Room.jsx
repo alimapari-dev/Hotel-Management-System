@@ -86,7 +86,7 @@ function FloorPlan({ room, select, focus }) {
   );
 }
 
-export function RoomView({ home, interactive = true, focus, select, progress = 1, reset, flat }) {
+export function RoomView({ home, interactive = true, focus, select, progress = 1, reset, flat, alerts }) {
   const fallback = <FloorPlan room={home.room} select={select} focus={focus} />;
   const [lost, lose] = useState(false);
   if (flat || lost || !home.room.points?.length) return fallback;
@@ -100,6 +100,7 @@ export function RoomView({ home, interactive = true, focus, select, progress = 1
           interactive={interactive}
           progress={progress}
           reset={reset}
+          alerts={alerts}
           onLost={() => lose(true)}
         />
       </Suspense>

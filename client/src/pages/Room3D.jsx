@@ -477,7 +477,7 @@ export default function Room3D() {
             >
               {ROOM_STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.icon} {opt.label}
+                  {opt.label}
                 </option>
               ))}
             </select>
@@ -586,10 +586,10 @@ export default function Room3D() {
               setSelectedIssue(null);
             }}
           >
-            <color attach="background" args={["#0f172a"]} />
+            <color attach="background" args={["#141017"]} />
             <ambientLight intensity={0.65} />
             <directionalLight position={[14, 22, 14]} intensity={1.1} castShadow />
-            <gridHelper args={[48, 48, "#334155", "#1e293b"]} position={[0, -0.01, 0]} />
+            <gridHelper args={[48, 48, "#3a2f43", "#221b27"]} position={[0, -0.01, 0]} />
 
             {visibleLayout.map(({ room: r, position }) => (
               <RoomMesh
@@ -631,7 +631,7 @@ export default function Room3D() {
                   className="legend-swatch"
                   style={{ backgroundColor: opt.color }}
                 />
-                {opt.icon} {opt.label}
+                {opt.label}
               </span>
             ))}
           </aside>
@@ -702,7 +702,7 @@ export default function Room3D() {
                     )}
                   </div>
                   <div className="room-3d-meta">
-                    Floor {activeRoom.floor} · {statusMeta.icon} {statusMeta.label}
+                    Floor {activeRoom.floor} · {statusMeta.label}
                   </div>
                   <div className="room-3d-meta">
                     Area: {formatArea(areaSqMeters, "m")} · Perimeter:{" "}

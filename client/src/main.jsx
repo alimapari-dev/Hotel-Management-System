@@ -26,6 +26,7 @@ import SuperAdminPermissions from "./pages/SuperAdminPermissions.jsx";
 import SuperAdminRooms from "./pages/SuperAdminRooms.jsx";
 import SuperAdminSettings from "./pages/SuperAdminSettings.jsx";
 import { AuthProvider } from "./utils/auth.jsx";
+import "@fontsource-variable/manrope";
 import "./styles.css";
 
 const GuestPanel = lazy(() => import("./components/guest/GuestPanel.jsx"));

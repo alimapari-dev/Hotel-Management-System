@@ -16,6 +16,10 @@ import {
   Tv,
 } from "lucide-react";
 import { SceneBoundary, useMotion, webGL } from "./Room.jsx";
+import "@fontsource/cormorant-garamond/latin-400.css";
+import "@fontsource/cormorant-garamond/latin-400-italic.css";
+import "./guest.css";
+import "./walk.css";
 import { Sound } from "./Journey.jsx";
 import { topics } from "./Requests.jsx";
 import { playhead } from "./playhead.js";
@@ -229,7 +233,7 @@ export default function Walkthrough({ home, page, routeKey, children }) {
               }}
             >
               <div className="lr-eyebrow">
-                {welcome ? "Radisson Resort & Spa Lonavala" : "Your private sanctuary awaits."}
+                {welcome ? home.hotelName : "Your private sanctuary awaits."}
               </div>
               <h1 className={(welcome ? home.guestName : home.room.name).length > 22 ? "lr-long" : undefined}>
                 {welcome ? (

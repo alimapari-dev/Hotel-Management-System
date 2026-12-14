@@ -1,5 +1,27 @@
 import { createContext, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  BookOpen,
+  Building2,
+  ConciergeBell,
+  DoorOpen,
+  Hotel,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Map,
+  Menu,
+  ScanLine,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Ticket,
+  UserCog,
+  Users,
+  Utensils,
+} from "lucide-react";
 import { useAuth } from "../utils/auth.jsx";
 import { ReconnectingBanner } from "./AuthBar.jsx";
 
@@ -14,32 +36,32 @@ const GUEST_NAV = [
 ];
 
 const ADMIN_NAV = [
-  { to: "/admin/dashboard", label: "Operations Dashboard", roles: ["admin", "frontdesk"] },
-  { to: "/admin/map", label: "Live 3D Hotel Map", roles: ["admin", "frontdesk", "housekeeping", "maintenance"] },
-  { to: "/admin/tickets", label: "Ticket Management", roles: ["admin", "frontdesk", "housekeeping", "maintenance"] },
-  { to: "/admin/staff", label: "Staff Management", roles: ["admin", "housekeeping", "maintenance"] },
-  { to: "/admin/guests", label: "Guest Management", roles: ["admin", "frontdesk"] },
-  { to: "/admin/rooms", label: "Room Management", roles: ["admin", "frontdesk", "housekeeping", "maintenance"] },
-  { to: "/admin/dining", label: "Dining Management", roles: ["admin", "chef"] },
-  { to: "/admin/catalog", label: "Issue Catalog", roles: ["admin"] },
+  { to: "/admin/dashboard", Icon: LayoutDashboard, label: "Operations Dashboard", roles: ["admin", "frontdesk"] },
+  { to: "/admin/map", Icon: Map, label: "Live 3D Hotel Map", roles: ["admin", "frontdesk", "housekeeping", "maintenance"] },
+  { to: "/admin/tickets", Icon: Ticket, label: "Ticket Management", roles: ["admin", "frontdesk", "housekeeping", "maintenance"] },
+  { to: "/admin/staff", Icon: Users, label: "Staff Management", roles: ["admin", "housekeeping", "maintenance"] },
+  { to: "/admin/guests", Icon: ConciergeBell, label: "Guest Management", roles: ["admin", "frontdesk"] },
+  { to: "/admin/rooms", Icon: DoorOpen, label: "Room Management", roles: ["admin", "frontdesk", "housekeeping", "maintenance"] },
+  { to: "/admin/dining", Icon: Utensils, label: "Dining Management", roles: ["admin", "chef"] },
+  { to: "/admin/catalog", Icon: BookOpen, label: "Issue Catalog", roles: ["admin"] },
 ];
 
 const SUPER_ADMIN_NAV = [
-  { to: "/super-admin/dashboard", label: "Executive Dashboard" },
-  { to: "/super-admin/map", label: "Live Hotel Digital Twin" },
-  { to: "/super-admin/hotel-builder", label: "Hotel Builder" },
-  { to: "/super-admin/ai-floorplan", label: "AI Floor Plan Generator" },
-  { to: "/super-admin/floors", label: "Floor Management" },
-  { to: "/super-admin/rooms", label: "Room Configuration" },
-  { to: "/super-admin/tickets", label: "Ticket Command Center" },
-  { to: "/super-admin/staff", label: "Staff Management" },
-  { to: "/super-admin/guests", label: "Guest Management" },
-  { to: "/super-admin/dining", label: "Dining Management" },
-  { to: "/super-admin/analytics", label: "Performance Analytics" },
-  { to: "/super-admin/admins", label: "Admin Management" },
-  { to: "/super-admin/permissions", label: "Roles & Permissions" },
-  { to: "/super-admin/audit-logs", label: "Audit Logs" },
-  { to: "/super-admin/settings", label: "System Settings" },
+  { to: "/super-admin/dashboard", Icon: LayoutDashboard, label: "Executive Dashboard" },
+  { to: "/super-admin/map", Icon: Map, label: "Live Hotel Digital Twin" },
+  { to: "/super-admin/hotel-builder", Icon: Building2, label: "Hotel Builder" },
+  { to: "/super-admin/ai-floorplan", Icon: ScanLine, label: "AI Floor Plan Generator" },
+  { to: "/super-admin/floors", Icon: Layers, label: "Floor Management" },
+  { to: "/super-admin/rooms", Icon: DoorOpen, label: "Room Configuration" },
+  { to: "/super-admin/tickets", Icon: Ticket, label: "Ticket Command Center" },
+  { to: "/super-admin/staff", Icon: Users, label: "Staff Management" },
+  { to: "/super-admin/guests", Icon: ConciergeBell, label: "Guest Management" },
+  { to: "/super-admin/dining", Icon: Utensils, label: "Dining Management" },
+  { to: "/super-admin/analytics", Icon: BarChart3, label: "Performance Analytics" },
+  { to: "/super-admin/admins", Icon: UserCog, label: "Admin Management" },
+  { to: "/super-admin/permissions", Icon: ShieldCheck, label: "Roles & Permissions" },
+  { to: "/super-admin/audit-logs", Icon: ScrollText, label: "Audit Logs" },
+  { to: "/super-admin/settings", Icon: Settings, label: "System Settings" },
 ];
 
 export default function PortalLayout({
@@ -117,11 +139,13 @@ export default function PortalLayout({
       <ReconnectingBanner isReconnecting={reconnecting} force />
       <aside className={`portal-sidebar ${mobileMenuOpen ? "is-open" : ""}`}>
         <div className="sidebar-brand">
-          <span className="portal-kicker">
-            {activePanel === "super_admin" ? "Owner Command Center" : "Hotel Operations"}
+          <span className="brand-mark" aria-hidden="true">
+            <Hotel size={18} />
           </span>
-          <strong>Grand Horizon 3D</strong>
-          <span className="role-chip">{role}</span>
+          <div>
+            <strong>Grand Horizon 3D</strong>
+            <small>{activePanel === "super_admin" ? "Owner console" : "Operations"}</small>
+          </div>
         </div>
 
         <nav className="sidebar-nav" aria-label="Portal navigation">
@@ -132,6 +156,7 @@ export default function PortalLayout({
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) => `sidebar-link ${isActive ? "is-active" : ""}`}
             >
+              <item.Icon size={18} aria-hidden="true" />
               {item.label}
             </NavLink>
           ))}
@@ -140,21 +165,26 @@ export default function PortalLayout({
         <div className="sidebar-footer">
           {isSuperAdmin && activePanel === "admin" && (
             <Link className="btn-switch-portal" to="/super-admin/dashboard">
-              Super Admin Center
+              <ArrowLeftRight size={16} aria-hidden="true" /> Owner console
             </Link>
           )}
           {isSuperAdmin && activePanel === "super_admin" && (
             <Link className="btn-switch-portal" to="/admin/dashboard">
-              Admin Ops View
+              <ArrowLeftRight size={16} aria-hidden="true" /> Operations view
             </Link>
           )}
           <div className="sidebar-user">
-            <span>{user?.name || "Staff"}</span>
-            <small>{user?.email || ""}</small>
+            <span className="user-avatar" aria-hidden="true">
+              {(user?.name || "S").slice(0, 2).toUpperCase()}
+            </span>
+            <div>
+              <span>{user?.name || "Staff"}</span>
+              <small>{role?.replaceAll("_", " ")}</small>
+            </div>
+            <button type="button" className="btn-logout-icon" onClick={handleLogout} aria-label="Log out" title="Log out">
+              <LogOut size={18} />
+            </button>
           </div>
-          <button type="button" className="btn-logout-full" onClick={handleLogout}>
-            Logout
-          </button>
         </div>
       </aside>
 
@@ -167,7 +197,7 @@ export default function PortalLayout({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation"
             >
-              ☰
+              <Menu size={20} />
             </button>
             <div>
               {title && <h1>{title}</h1>}

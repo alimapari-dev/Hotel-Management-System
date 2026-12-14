@@ -175,7 +175,7 @@ export default function Rooms() {
                         color: statusMeta.color,
                       }}
                     >
-                      {statusMeta.icon} {statusMeta.label}
+                      <statusMeta.Icon size={14} aria-hidden="true" /> {statusMeta.label}
                     </span>
                   </div>
 
@@ -211,7 +211,7 @@ export default function Rooms() {
                       >
                         {ROOM_STATUS_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
-                            {opt.icon} {opt.label}
+                            {opt.label}
                           </option>
                         ))}
                       </select>

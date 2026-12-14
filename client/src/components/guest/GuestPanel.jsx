@@ -1,470 +1,299 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  BellRing,
-  BookOpen,
-  ChevronRight,
-  CircleUserRound,
-  ConciergeBell,
-  KeyRound,
-  LogOut,
-  Menu,
-  Sparkles,
-  Utensils,
-  X,
-  BedDouble,
-  ScrollText,
-  ClipboardList,
-  DoorOpen,
-} from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { ArrowRight, BedDouble, BellRing, Box, Compass, KeyRound, LogOut, Map, Utensils, X } from "lucide-react";
 import { useAuth } from "../../utils/auth.jsx";
 import { getApiErrorMessage } from "../../utils/api.js";
 import ProtectedRoute from "../ProtectedRoute.jsx";
 import { useStay } from "./stay.js";
-import Walkthrough from "./Walkthrough.jsx";
-import { IssueForm, Tickets } from "./Requests.jsx";
+import { IssueForm, Tickets, topics } from "./Requests.jsx";
 import { Dining, Orders } from "./Dining.jsx";
-import Room, { SceneBoundary } from "./Room.jsx";
-import "@fontsource/cormorant-garamond/latin-400.css";
-import "@fontsource/cormorant-garamond/latin-400-italic.css";
+import { RoomView, webGL } from "./Room.jsx";
+import { IssueSymbolIcon, getIssueIconKind } from "../IssueSymbol.jsx";
+import { useToast } from "../ToastProvider.jsx";
 import "@fontsource-variable/manrope";
-import "./guest.css";
-import "./walk.css";
+import "./app.css";
 
-const Courtyard = lazy(() => import("./Courtyard.jsx"));
+// The scroll film is heavy (2,600 frames), so it only loads when a guest opens the tour.
+const Walkthrough = lazy(() => import("./Walkthrough.jsx"));
 
-const links = [
-  ["stay", "My stay", CircleUserRound],
-  ["room", "My room", BedDouble],
-  ["dining", "Dining", Utensils],
+const tabs = [
+  ["", "My room", BedDouble],
   ["tickets", "Requests", BellRing],
-  ["orders", "Meal orders", ScrollText],
-  ["report-issue", "Request service", ConciergeBell],
+  ["dining", "Dining", Utensils],
 ];
 
-export function Sheet({ close, children, label, wide = false }) {
-  const el = useRef(null);
-  useEffect(() => {
-    const dialog = el.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      className={wide ? "lr-wide" : ""}
-      ref={el}
-      aria-label={label}
-      onCancel={close}
-      onClick={(e) => e.target === el.current && close()}
-    >
-      <div className="lr-sheet">
-        <button className="lr-circle lr-close" aria-label="Close" onClick={close}>
-          <X />
-        </button>
-        {children}
-      </div>
-    </dialog>
-  );
-}
+// Old URLs (from the walkthrough, toasts and earlier links) that now point at a tab.
+const aliases = { room: "", stay: "", dashboard: "", concierge: "", notifications: "tickets" };
+const pages = ["", "tickets", "dining", "orders", "report-issue", "arrival"];
 
-function Brand() {
-  return (
-    <Link to="/guest" className="lr-brand" aria-label="The Living Resort, start journey">
-      <svg
-        viewBox="0 0 64 54"
-        width="57"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.45"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M7 36V28a25 25 0 0 1 50 0v8M1 40l18-17 13 12 13-14 18 19M5 44l14-13 10 9 16-12 14 15M14 45q13-7 25 0t19 0M17 50q8-4 18 0t14 0" />
-        <circle cx="32" cy="20" r="5" />
-        <path d="M32 12V7m-6 7-4-4m16 4 4-4m-18 10h-5m21 0h5" />
-      </svg>
-      <span>
-        The Living Resort<small>Lonavala</small>
-      </span>
-    </Link>
-  );
-}
+const statusText = (s) => s.replaceAll("_", " ");
 
-function Access() {
+function Login() {
   const { guestLogin, isAuthenticated, logout, homeRoute } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+
   async function enter(e) {
     e.preventDefault();
     setBusy(true);
+    setError("");
     try {
       await guestLogin(e.currentTarget.code.value.trim().toUpperCase());
-      navigate("/guest/dashboard", { replace: true });
+      navigate("/guest", { replace: true });
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not verify your stay code."));
     } finally {
       setBusy(false);
     }
   }
-  if (isAuthenticated)
-    return (
-      <>
-        <h2>Switch to a stay</h2>
-        <p>Sign out of this account to enter a stay code.</p>
-        <div className="lr-row">
-          <button className="lr-primary" onClick={logout}>
-            Sign out
-          </button>
-          <Link to={homeRoute}>My account</Link>
-        </div>
-      </>
-    );
+
   return (
-    <form onSubmit={enter}>
-      <div className="lr-eyebrow">
-        <KeyRound /> Private entrance
-      </div>
-      <h2>
-        Guest <i>access</i>
-      </h2>
-      <p>Enter the six-character stay code you received at check-in.</p>
-      <label>
-        Stay code
-        <input
-          className="lr-code"
-          name="code"
-          required
-          autoFocus
-          autoComplete="one-time-code"
-          minLength={6}
-          maxLength={6}
-          placeholder="······"
-        />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className="lr-primary">
-        {busy ? "Verifying…" : "Enter my stay"} <ArrowRight />
-      </button>
-      <small>Need a code? Contact the front desk.</small>
-    </form>
+    <main className="ga ga-login">
+      <section className="ga-card">
+        <span className="ga-icon">
+          <KeyRound />
+        </span>
+        {isAuthenticated ? (
+          <>
+            <h1>You are signed in as staff</h1>
+            <p>Sign out to enter a guest stay code.</p>
+            <div className="ga-row">
+              <button className="ga-btn" onClick={logout}>
+                Sign out
+              </button>
+              <Link className="ga-ghost" to={homeRoute}>
+                Back to work
+              </Link>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={enter}>
+            <h1>Guest access</h1>
+            <p>Enter the 6-character code from your check-in.</p>
+            <label htmlFor="ga-code">Stay code</label>
+            <input
+              id="ga-code"
+              className="ga-code"
+              name="code"
+              required
+              autoFocus
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              minLength={6}
+              maxLength={6}
+            />
+            {error && (
+              <p className="ga-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button disabled={busy} className="ga-btn ga-wide">
+              {busy ? "Checking..." : "Open my stay"} <ArrowRight />
+            </button>
+            <small>No code? Ask the front desk.</small>
+          </form>
+        )}
+      </section>
+    </main>
   );
 }
 
-function StayHome({ home, food }) {
-  const active = home.tickets.filter((t) => t.status !== "resolved");
-  const orders = food?.orders.filter((o) => !["served", "declined"].includes(o.status));
-  const towels = home.catalog.find((c) => /towel/i.test(c.issue));
-  return (
-    <>
-      <section className="lr-banner">
-        <div className="lr-eyebrow">My stay · Floor {home.room.floor}</div>
-        <h1>
-          Welcome, <i>{home.guestName}.</i>
-        </h1>
-        <p>
-          {home.room.name} · {home.room.status.replaceAll("_", " ")} · Checked in{" "}
-          {new Date(home.checkIn).toLocaleDateString()}
-        </p>
-        <div className="lr-row">
-          <Link className="lr-primary" to="/guest/room">
-            Explore my room <DoorOpen />
-          </Link>
-          <Link className="lr-link" to="/guest/arrival">
-            Replay walkthrough <ArrowRight />
-          </Link>
-        </div>
-      </section>
-      <section className="lr-split">
-        <div>
-          <div className="lr-eyebrow">Concierge</div>
-          <h2>How can we help?</h2>
-          <Link className="lr-item" to="/guest/report-issue">
-            <ConciergeBell />
-            Report an issue <ChevronRight />
-          </Link>
-          {home.catalog.some((c) => c.category === "Cleaning") && (
-            <Link className="lr-item" to="/guest/report-issue" state={{ category: "Cleaning" }}>
-              <Sparkles />
-              Housekeeping <ChevronRight />
-            </Link>
-          )}
-          {towels && (
-            <Link className="lr-item" to="/guest/report-issue" state={{ entry: towels._id }}>
-              <ScrollText />
-              Fresh towels <ChevronRight />
-            </Link>
-          )}
-          <Link className="lr-item" to="/guest/dining">
-            <Utensils />
-            Dining {food && "· " + food.menus.length + " menus today"}
-            <ChevronRight />
-          </Link>
-          <details>
-            <summary>Stay code</summary>
-            {home.accessCode}
-          </details>
-        </div>
-        <div>
-          <div className="lr-eyebrow">Stay updates</div>
-          <h2>In progress</h2>
-          <Link className="lr-item" to="/guest/tickets">
-            <BellRing />
-            Active requests · {active.length}
-            <ChevronRight />
-          </Link>
-          {active.slice(0, 4).map((t) => (
-            <Link className="lr-detail" to="/guest/tickets" key={t._id}>
-              {t.issue}
-              <span>{t.status.replaceAll("_", " ")}</span>
-            </Link>
-          ))}
-          <Link className="lr-item" to="/guest/orders">
-            <ClipboardList />
-            Active orders {food && "· " + orders.length}
-            <ChevronRight />
-          </Link>
-          {orders?.slice(0, 3).map((o) => (
-            <Link className="lr-detail" key={o._id} to="/guest/orders">
-              {o.dishName}
-              <span>{o.status}</span>
-            </Link>
-          ))}
-          {!active.length && orders?.length === 0 && <p>You have no active requests or meal orders.</p>}
-        </div>
-      </section>
-    </>
-  );
-}
+// The room is the whole screen: tap an item, then tap what is wrong. No forms.
+function Visual({ home, post, offline }) {
+  const [focus, select] = useState(null);
+  const [flat, setFlat] = useState(() => !webGL());
+  const [busy, setBusy] = useState("");
+  const { showSuccess, showError } = useToast();
+  const amenity = home.room.amenities[focus];
+  const category = amenity ? topics[amenity.type] : "Cleaning";
+  const options = home.catalog.filter((c) => c.category === category);
+  const open = home.tickets.filter((t) => t.status !== "resolved");
+  const pending = (c) => open.find((t) => t.issue === c.issue && t.category === c.category);
 
-function Shell({ page, data }) {
-  const { logout } = useAuth();
-  const signed = Boolean(data);
-  const panel = links.find(([slug]) => slug === page);
-  const navigate = useNavigate();
-  const [menu, setMenu] = useState(false);
-  const [model, setModel] = useState(false);
-  const { state, key } = useLocation();
-  const { home, food, errors, offline, isReconnecting } = data || {};
-
-  useEffect(() => {
-    setMenu(false);
-  }, [key]);
-  function close() {
-    navigate(["/guest/room", "/guest/tickets"].includes(state?.from) ? state.from : "/guest/concierge", {
-      replace: true,
-    });
+  async function send(c) {
+    setBusy(c._id);
+    try {
+      const res = await post(
+        "/api/issues",
+        { roomId: home.room._id, catalogEntryId: c._id, amenity: amenity?.type || "", note: "", imageUrl: "" },
+        "home",
+      );
+      if (res) showSuccess(`Sent: ${c.issue}. The team has been notified.`);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setBusy("");
+    }
   }
-  if (!signed)
-    return (
-      <main className="lr lr-entry">
-        <Brand />
-        <section className="lr-sheet">
-          <Access />
-        </section>
-        <small>Radisson Resort &amp; Spa Lonavala · Independent architectural preview</small>
-      </main>
-    );
+
   return (
-    <div className="lr lr-cinema">
-      {home ? (
-        <Walkthrough key={home.room._id} home={home} page={page} routeKey={key}>
-          {(finish) => (
-            <header className="lr-head">
-              <Brand />
-              <div className="lr-row">
-                {finish ? (
-                  <Link to="/guest/notifications" className="lr-circle" aria-label="Notifications">
-                    <BellRing />
-                  </Link>
-                ) : (
-                  <Link to="/guest/concierge" className="lr-access">
-                    Skip walkthrough <ArrowRight />
-                  </Link>
-                )}
-                <button aria-label="Open menu" onClick={() => setMenu(true)} className="lr-circle">
-                  <Menu />
-                </button>
-              </div>
-            </header>
-          )}
-        </Walkthrough>
-      ) : (
-        <>
-          <div className="lr-wait" role="status">
-            {errors.home || "Opening your stay…"}
-          </div>
-          <header className="lr-head">
-            <Brand />
-            <button aria-label="Open menu" onClick={() => setMenu(true)} className="lr-circle">
-              <Menu />
-            </button>
-          </header>
-        </>
-      )}
-      {model && (
-        <Sheet close={() => setModel(false)} label="The courtyard">
-          <div className="lr-eyebrow">Lonavala · Maharashtra</div>
-          <h2>The courtyard</h2>
-          <SceneBoundary
-            fallback={
-              <img
-                className="lr-court-image"
-                src="/assets/hotel/resort-sm.webp"
-                alt="Illustration of the stepped pool and screened guest wing"
-              />
-            }
-          >
-            <Suspense fallback={<p>Loading the courtyard…</p>}>
-              <Courtyard />
-            </Suspense>
-          </SceneBoundary>
-          <p>
-            Timber screens shade the guest wings above a stepped pool. The stone walls recall the basalt hill
-            forts of the Sahyadris.
-          </p>
-          <small>
-            Concept model inspired by Malik Architecture’s Radisson Resort &amp; Spa Lonavala. This
-            independent student project shows an approximate layout.
-          </small>
-        </Sheet>
-      )}
-      {menu && (
-        <Sheet close={() => setMenu(false)} label="Guest menu">
-          <h2>Your concierge</h2>
-          <Link className="lr-item" to="/guest">
-            <BookOpen />
-            Resort journey
+    <div className="ga-visual">
+      <div className="ga-stage">
+        <RoomView home={home} focus={focus} select={select} flat={flat} alerts={open.map((t) => t.amenity)} />
+      </div>
+
+      <div className="ga-float ga-float-top">
+        {open.length > 0 && (
+          <Link to="/guest/tickets" className="ga-chip">
+            <BellRing /> {open.length} open
           </Link>
-          <button
-            className="lr-item"
-            onClick={() => {
-              setMenu(false);
-              setModel(true);
-            }}
-          >
-            <DoorOpen />
-            Explore the courtyard
+        )}
+        <Link to="/guest/arrival" className="ga-chip" title="Guided walk to your room (large download)">
+          <Compass /> Tour
+        </Link>
+        {webGL() && (
+          <button className="ga-chip" onClick={() => setFlat(!flat)}>
+            {flat ? <Box /> : <Map />} {flat ? "3D" : "Plan"}
           </button>
-          <Link className="lr-item" to="/guest/concierge">
-            <KeyRound /> Room concierge
-          </Link>
-          {home?.catalog.some((c) => c.category === "Cleaning") && (
-            <Link className="lr-item" to="/guest/report-issue" state={{ category: "Cleaning" }}>
-              <Sparkles />
-              Housekeeping
-            </Link>
-          )}
-          {links.map(([slug, title, Icon]) => (
-            <Link className="lr-item" key={slug} to={"/guest/" + slug}>
-              <Icon />
-              {title}
-              <ChevronRight />
-            </Link>
-          ))}
-          {signed && (
-            <button
-              className="lr-item"
-              onClick={() => {
-                logout();
-                navigate("/guest", { replace: true });
-              }}
-            >
-              <LogOut />
-              Sign out
+        )}
+      </div>
+
+      <section className={amenity ? "ga-panel" : "ga-panel ga-compact"} aria-live="polite">
+        <div className="ga-between">
+          <strong className={amenity ? "ga-cap" : ""}>{amenity ? amenity.type : "Tap anything in your room"}</strong>
+          {amenity && (
+            <button className="ga-iconbtn" aria-label="Clear selection" onClick={() => select(null)}>
+              <X />
             </button>
           )}
-          <p>
-            Independent academic demo inspired by Radisson Resort &amp; Spa Lonavala. The architecture is
-            illustrative. This experience is unaffiliated with the hotel.
-          </p>
-        </Sheet>
-      )}
-      {signed && (offline || isReconnecting || errors.home || errors.food) && (
-        <div className="lr-alert" role="status">
-          {offline
-            ? "Offline · Showing last available information"
-            : errors.home || errors.food || "Reconnecting to live updates…"}
-          <button onClick={data.sync}>Retry</button>
         </div>
-      )}
-      {home && panel && page !== "report-issue" && (
-        <Sheet key={key} wide close={close} label={panel[1]}>
-          <div className="lr-content">
-            {page === "stay" && <StayHome home={home} food={food} />}
-            {page === "room" && <Room home={home} />}
-            {page === "tickets" && <Tickets home={home} />}
-            {page === "dining" && <Dining {...data} />}
-            {page === "orders" && <Orders {...data} />}
+        <small>{amenity ? "What is wrong?" : "Or ask housekeeping"}</small>
+        {options.length ? (
+          <div className="ga-options">
+            {options.map((c) => {
+              const sent = pending(c);
+              return (
+                <button key={c._id} disabled={Boolean(sent) || busy || offline} onClick={() => send(c)}>
+                  <IssueSymbolIcon kind={getIssueIconKind({ category: c.category })} />
+                  {busy === c._id ? "Sending..." : c.issue}
+                  {sent && <em>{statusText(sent.status)}</em>}
+                </button>
+              );
+            })}
           </div>
-        </Sheet>
-      )}
-      {home && page === "notifications" && (
-        <Sheet close={close} label="Notifications">
-          <div className="lr-eyebrow">Notifications</div>
-          <h2>Stay updates</h2>
-          {!home.tickets.length && !food?.orders?.length && <p>No updates for this stay yet.</p>}
-          {home.tickets.map((t) => (
-            <Link className="lr-item" to="/guest/tickets" key={t._id}>
-              {t.issue}
-              <small>{t.status.replaceAll("_", " ")}</small>
-            </Link>
-          ))}
-          {food?.orders.map((o) => (
-            <Link className="lr-item" to="/guest/orders" key={o._id}>
-              {o.dishName}
-              <small>{o.status.replaceAll("_", " ")}</small>
-            </Link>
-          ))}
-        </Sheet>
-      )}
-      {home && page === "report-issue" && (
-        <Sheet close={close} label="Request service">
-          <IssueForm {...data} initial={state || {}} />
-        </Sheet>
-      )}
+        ) : (
+          <small>Nothing to report for this item. Call the front desk if you need help.</small>
+        )}
+      </section>
     </div>
   );
 }
 
-function Active({ page }) {
+function App({ page }) {
   const data = useStay();
-  return <Shell page={page} data={data} />;
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const { home, errors, offline, isReconnecting, sync } = data;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page]);
+
+  if (page === "arrival" && home)
+    return (
+      <Suspense fallback={<div className="ga ga-loading">Loading the tour...</div>}>
+        <div className="lr lr-cinema">
+          <Walkthrough key={home.room._id} home={home} page={page}>
+            {() => (
+              <header className="lr-head">
+                <Link to="/guest" className="lr-access">
+                  Back to my stay <ArrowRight />
+                </Link>
+              </header>
+            )}
+          </Walkthrough>
+        </div>
+      </Suspense>
+    );
+
+  return (
+    <div className="ga ga-app">
+      <header className="ga-top">
+        <div>
+          <strong>{home?.hotelName || "Guest services"}</strong>
+          {home && <small>{home.room.name}</small>}
+        </div>
+        <button
+          className="ga-iconbtn"
+          aria-label="Sign out"
+          title="Sign out"
+          onClick={() => {
+            logout();
+            navigate("/guest", { replace: true });
+          }}
+        >
+          <LogOut />
+        </button>
+      </header>
+
+      <nav className="ga-tabs" aria-label="Guest sections">
+        {tabs.map(([slug, label, Icon]) => (
+          <NavLink key={label} to={"/guest/" + slug} end>
+            <Icon />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      {(offline || isReconnecting || errors.home || errors.food) && (
+        <div className="ga-alert" role="status">
+          {offline ? "You are offline. Showing the last update." : errors.home || errors.food || "Reconnecting..."}
+          <button onClick={sync}>Retry</button>
+        </div>
+      )}
+
+      <main className={page === "" ? "ga-main ga-full" : "ga-main"}>
+        {!home ? (
+          errors.home ? (
+            <p className="ga-empty">{errors.home}</p>
+          ) : (
+            <div className="ga-skeleton" aria-label="Loading your stay" role="status">
+              <span />
+              <span />
+              <span />
+            </div>
+          )
+        ) : (
+          <>
+            {page === "" && <Visual {...data} />}
+            {page === "tickets" && <Tickets home={home} />}
+            {page === "dining" && <Dining {...data} />}
+            {page === "orders" && <Orders {...data} />}
+            {page === "report-issue" && <IssueForm {...data} initial={state || {}} />}
+          </>
+        )}
+      </main>
+    </div>
+  );
 }
 
 export default function GuestPanel() {
   const { isGuestStay, token, isAuthenticated } = useAuth();
-  const page = useLocation().pathname.split("/")[2] || "";
+  const raw = useLocation().pathname.split("/")[2] || "";
+
   useEffect(() => {
     const title = document.title;
-    document.title = "The Living Resort · Lonavala";
-    const icon =
-      document.querySelector('link[href="/assets/hotel/crest.svg"]') || document.createElement("link");
-    icon.rel = "icon";
-    icon.href = "/assets/hotel/crest.svg";
-    document.head.append(icon);
+    document.title = "Guest services";
+    // Another tab signing in or out swaps the stored token, so reload to stay in sync.
     function check(e) {
       if (!e.key || e.key === "hotel3d.auth") window.location.reload();
     }
     window.addEventListener("storage", check);
     return () => {
       document.title = title;
-      icon.remove();
       window.removeEventListener("storage", check);
     };
   }, []);
-  if (
-    page &&
-    !["arrival", "dashboard", "concierge", "notifications"].includes(page) &&
-    !links.some(([key]) => page === key)
-  )
-    return <Navigate to="/guest" replace />;
-  return isGuestStay && isAuthenticated ? (
+
+  if (raw in aliases) return <Navigate to={"/guest/" + aliases[raw]} replace />;
+  if (!pages.includes(raw)) return <Navigate to="/guest" replace />;
+  if (!(isGuestStay && isAuthenticated)) return <Login />;
+  return (
     <ProtectedRoute allowedRoles={["guest_stay"]}>
-      <Active page={page} key={token} />
+      <App page={raw} key={token} />
     </ProtectedRoute>
-  ) : (
-    <Shell page={page} />
   );
 }

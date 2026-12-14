@@ -3,11 +3,23 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Clone, Environment, OrbitControls, RoundedBox, useGLTF, useTexture } from "@react-three/drei";
 import { CatmullRomCurve3, DoubleSide, RepeatWrapping, SRGBColorSpace, Vector3 } from "three";
 import earcut from "earcut";
+import { AirVent, BedDouble, PlugZap, Refrigerator, Shirt, ShowerHead, Tv, Wifi } from "lucide-react";
 import { getRoomBounds } from "../RoomMesh.jsx";
 import { seating, templateFor } from "./templates.js";
 
 const root = "/assets/hotel/";
 const mobile = matchMedia("(max-width: 720px)").matches;
+// Map-style marker glyph for each amenity type.
+const glyphs = {
+  bed: BedDouble,
+  AC: AirVent,
+  TV: Tv,
+  wardrobe: Shirt,
+  minibar: Refrigerator,
+  "WiFi router": Wifi,
+  socket: PlugZap,
+  "washroom unit": ShowerHead,
+};
 const heights = {
   bed: 1.17,
   AC: 2.53,
@@ -236,7 +248,7 @@ function Camera({ bounds, room, focus, progress, interactive, reset, style }) {
         const offset = new Vector3(p.x - cx, h, p.y - cz).sub(aim);
         const sizeNeeded =
           Math.max(Math.abs(offset.dot(right)) / camera.aspect, Math.abs(offset.dot(up))) / tan;
-        distance = Math.max(distance, offset.dot(view) + sizeNeeded * 1.15);
+        distance = Math.max(distance, offset.dot(view) + sizeNeeded * 1.02);
       }
     camera.position
       .copy(aim)
@@ -283,6 +295,9 @@ function Camera({ bounds, room, focus, progress, interactive, reset, style }) {
 // Keep accessible hotspot buttons in the existing React tree while the camera moves.
 function ProjectMarkers({ room, bounds, markers }) {
   const point = useMemo(() => new Vector3(), []);
+  // The canvas only redraws on demand, so a newly mounted marker asks for a frame to get placed.
+  const { invalidate } = useThree();
+  markers.current.invalidate = invalidate;
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
     const placed = [];
@@ -296,7 +311,7 @@ function ProjectMarkers({ room, bounds, markers }) {
       let y = ((1 - point.y) * size.height) / 2;
       // Move only the label when two nearby amenities project to the same screen position.
       for (const prev of placed.sort((a, b) => b.y - a.y)) {
-        if (Math.abs(prev.x - x) < 34 && Math.abs(prev.y - y) < 34) y = prev.y - 35;
+        if (Math.abs(prev.x - x) < 42 && Math.abs(prev.y - y) < 42) y = prev.y - 44;
       }
       placed.push({ x, y });
       el.style.transform = "translate(-50%,-50%) translate(" + x + "px," + y + "px)";
@@ -305,7 +320,7 @@ function ProjectMarkers({ room, bounds, markers }) {
   return null;
 }
 
-export default function Suite({ room, focus, select, interactive, progress, reset, onLost }) {
+export default function Suite({ room, focus, select, interactive, progress, reset, onLost, alerts }) {
   const b = getRoomBounds(room),
     style = templateFor(room);
   const seats = useMemo(() => seating(room, style), [room]);
@@ -432,15 +447,21 @@ export default function Suite({ room, focus, select, interactive, progress, rese
             key={i}
             ref={(el) => {
               markers.current[i] = el;
+              if (el) markers.current.invalidate?.();
             }}
             className="lr-spot"
             data-status={a.status}
+            data-alert={alerts?.includes(a.type) || undefined}
             title={a.type}
             aria-label={"Inspect " + a.type}
             aria-pressed={focus === i}
             onClick={() => select(i)}
           >
-            {focus === i ? a.type : i + 1}
+            {(() => {
+              const Glyph = glyphs[a.type] || PlugZap;
+              return <Glyph aria-hidden="true" />;
+            })()}
+            {focus === i && <span>{a.type}</span>}
           </button>
         ))}
     </>

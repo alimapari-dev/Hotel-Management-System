@@ -1,3 +1,5 @@
+import { Ban, SprayCan, CircleCheck, Hourglass, User, Wrench } from "lucide-react";
+
 export const PIXELS_PER_METER = 50;
 export const FEET_PER_METER = 1 / 0.3048;
 export const SQ_FEET_PER_SQ_METER = FEET_PER_METER * FEET_PER_METER;
@@ -37,26 +39,26 @@ export const AMENITY_STATUS_OPTIONS = [
 ];
 
 export const ROOM_STATUS_OPTIONS = [
-  { value: "ready", label: "Ready", color: "#22c55e", icon: "✓" },
-  { value: "occupied", label: "Occupied", color: "#3b82f6", icon: "👤" },
+  { value: "ready", label: "Ready", color: "#22c55e", Icon: CircleCheck },
+  { value: "occupied", label: "Occupied", color: "#3b82f6", Icon: User },
   {
     value: "cleaning_requested",
     label: "Cleaning requested",
     color: "#f97316",
-    icon: "🧹",
+    Icon: SprayCan,
   },
   {
     value: "cleaning_in_progress",
     label: "Cleaning in progress",
     color: "#eab308",
-    icon: "⏳",
+    Icon: Hourglass,
   },
-  { value: "maintenance", label: "Maintenance", color: "#ef4444", icon: "🔧" },
+  { value: "maintenance", label: "Maintenance", color: "#ef4444", Icon: Wrench },
   {
     value: "do_not_disturb",
     label: "Do not disturb",
     color: "#a855f7",
-    icon: "🚫",
+    Icon: Ban,
   },
 ];
 

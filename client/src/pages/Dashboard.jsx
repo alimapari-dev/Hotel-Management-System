@@ -111,7 +111,7 @@ export default function Dashboard() {
         isAdmin && (
           <button
             type="button"
-            className={`editor-btn ${summary?.simulationRunning ? "editor-btn-danger" : "editor-btn-save"}`}
+            className={`editor-btn ${summary?.simulationRunning ? "editor-btn-danger" : ""}`}
             disabled={togglingSim}
             onClick={handleToggleSimulation}
           >
@@ -186,7 +186,7 @@ export default function Dashboard() {
                     style={{ borderTopColor: opt.color }}
                   >
                     <span className="metric-label">
-                      {opt.icon} {opt.label}
+                      <opt.Icon size={15} aria-hidden="true" /> {opt.label}
                     </span>
                     <strong className="metric-value">
                       {summary.roomCountsByStatus?.[opt.value] ?? 0}

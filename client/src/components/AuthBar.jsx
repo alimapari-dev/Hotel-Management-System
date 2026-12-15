@@ -1,9 +1,12 @@
+import { useContext } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../utils/auth.jsx";
+import { PortalContext } from "./PortalLayout.jsx";
 import { useToast } from "./ToastProvider.jsx";
 
-export function ReconnectingBanner({ isReconnecting }) {
-  if (!isReconnecting) return null;
+export function ReconnectingBanner({ isReconnecting, force = false }) {
+  const inPortal = useContext(PortalContext);
+  if (!isReconnecting || (inPortal && !force)) return null;
 
   return (
     <div className="reconnecting-banner" role="alert">
@@ -13,8 +16,11 @@ export function ReconnectingBanner({ isReconnecting }) {
 }
 
 export function AuthBar() {
+  const inPortal = useContext(PortalContext);
   const { user, isAuthenticated, logout } = useAuth();
   const { showToast } = useToast();
+
+  if (inPortal) return null;
 
   if (!isAuthenticated) {
     return (
@@ -43,8 +49,11 @@ export function AuthBar() {
 }
 
 export function NavLinks({ dark = false }) {
+  const inPortal = useContext(PortalContext);
   const { pathname } = useLocation();
   const { isAdmin, role } = useAuth();
+
+  if (inPortal) return null;
 
   const links = [
     { to: "/dashboard", label: "Dashboard", show: true },

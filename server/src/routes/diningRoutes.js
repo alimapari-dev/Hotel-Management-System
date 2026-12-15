@@ -12,20 +12,24 @@ import {
   upsertMenu,
 } from "../controllers/diningController.js";
 import {
-  optionalAuth,
   requireAuth,
   requireRole,
 } from "../middleware/authMiddleware.js";
 
+import { requireOperationsPermission } from "../utils/permissions.js";
+
 const router = Router();
+const kitchenPermission = requireOperationsPermission("ops.dining.manage");
 
 // Menus
-router.get("/menus", optionalAuth, listMenus);
-router.put("/menus", requireAuth, requireRole("chef", "admin"), upsertMenu);
+router.get("/menus", requireAuth, requireRole("chef", "admin", "guest_stay"),
+  (req, res, next) => req.user.role === "guest_stay" ? next() : kitchenPermission(req, res, next), listMenus);
+router.put("/menus", requireAuth, requireRole("chef", "admin"), kitchenPermission, upsertMenu);
 router.patch(
   "/menus/:id/publish",
   requireAuth,
   requireRole("chef", "admin"),
+  kitchenPermission,
   togglePublishMenu,
 );
 
@@ -45,13 +49,16 @@ router.get(
   "/preorders",
   requireAuth,
   requireRole("chef", "admin"),
+  kitchenPermission,
   listKitchenPreorders,
 );
-router.get("/preorders/:id", requireAuth, getPreorderById);
+router.get("/preorders/:id", requireAuth, requireRole("chef", "admin", "guest_stay"),
+  (req, res, next) => req.user.role === "guest_stay" ? next() : kitchenPermission(req, res, next), getPreorderById);
 router.patch(
   "/preorders/:id",
   requireAuth,
   requireRole("chef", "admin"),
+  kitchenPermission,
   chefActionOnPreorder,
 );
 

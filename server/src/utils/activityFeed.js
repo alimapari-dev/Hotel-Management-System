@@ -1,28 +1,21 @@
-const MAX_ACTIVITIES = 40;
-const recentActivities = [];
+import OperationsActivity from "../models/OperationsActivity.js";
 
-export function recordActivity(io, { type, message, roomId = null, severity = null }) {
-  const entry = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    type,
-    message,
-    roomId: roomId ? String(roomId) : null,
-    severity,
-    createdAt: new Date().toISOString(),
-  };
-
-  recentActivities.unshift(entry);
-  if (recentActivities.length > MAX_ACTIVITIES) {
-    recentActivities.length = MAX_ACTIVITIES;
-  }
-
-  if (io) {
-    io.emit("activity:new", entry);
-  }
-
-  return entry;
+function publicActivity(entry) {
+  const { _id, type, message, roomId, severity, ticketId, orderId, createdAt } = entry;
+  return { id: String(_id), type, message, roomId, severity, ticketId, orderId, createdAt };
 }
 
-export function getRecentActivities() {
-  return [...recentActivities];
+export async function recordActivity(io, data) {
+  try {
+    const entry = await OperationsActivity.create(data);
+    io?.to("operations-dashboard").emit("activity:new", publicActivity(entry));
+  } catch (error) {
+    console.error("Could not record operations activity:", error.name);
+  }
+}
+
+export async function getRecentActivities() {
+  const entries = await OperationsActivity.find({ type: { $ne: "simulation" } })
+    .sort({ createdAt: -1, _id: -1 }).limit(40).lean();
+  return entries.map(publicActivity);
 }

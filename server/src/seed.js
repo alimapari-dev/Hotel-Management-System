@@ -1,48 +1,85 @@
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import BuffetMenu from "./models/BuffetMenu.js";
+import HotelSetting from "./models/HotelSetting.js";
 import IssueCatalog from "./models/IssueCatalog.js";
+import RolePermission from "./models/RolePermission.js";
 import Room from "./models/Room.js";
 import Stay from "./models/Stay.js";
 import User from "./models/User.js";
 import { getHotelNow } from "./utils/hotelTime.js";
+import { DEFAULT_ROLE_PERMISSIONS } from "./utils/permissions.js";
 
 export const SEED_USERS = [
+  {
+    name: "Hotel Owner (Super Admin)",
+    email: "owner@hotel3d.local",
+    password: "password123",
+    role: "super_admin",
+    department: "management",
+  },
   {
     name: "Hotel Admin",
     email: "admin@hotel3d.local",
     password: "password123",
     role: "admin",
+    department: "management",
   },
   {
     name: "Executive Chef",
     email: "chef@hotel3d.local",
     password: "password123",
     role: "chef",
+    department: "kitchen",
   },
   {
     name: "Front Desk Staff",
     email: "frontdesk@hotel3d.local",
     password: "password123",
     role: "frontdesk",
+    department: "frontdesk",
   },
   {
     name: "Housekeeping Staff",
     email: "housekeeping@hotel3d.local",
     password: "password123",
     role: "housekeeping",
+    department: "housekeeping",
   },
   {
     name: "Maintenance Engineer",
     email: "maintenance@hotel3d.local",
     password: "password123",
     role: "maintenance",
+    department: "maintenance",
+  },
+  {
+    name: "IT & Wi-Fi Specialist",
+    email: "it@hotel3d.local",
+    password: "password123",
+    role: "maintenance",
+    department: "it",
+  },
+  {
+    name: "Electrical Technician",
+    email: "electrician@hotel3d.local",
+    password: "password123",
+    role: "maintenance",
+    department: "electrician",
+  },
+  {
+    name: "Plumbing Specialist",
+    email: "plumber@hotel3d.local",
+    password: "password123",
+    role: "maintenance",
+    department: "plumber",
   },
   {
     name: "Hotel Guest",
     email: "guest@hotel3d.local",
     password: "password123",
     role: "guest",
+    department: "management",
   },
 ];
 
@@ -360,11 +397,38 @@ async function seed() {
         email: account.email,
         passwordHash,
         role: account.role,
+        department: account.department || "management",
+        active: true,
       },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
     console.log(`Seeded ${account.role}: ${account.email}`);
   }
+
+  for (const [role, cfg] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    await RolePermission.findOneAndUpdate(
+      { role },
+      {
+        role,
+        label: cfg.label,
+        permissions: cfg.permissions,
+        locked: cfg.locked,
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  await HotelSetting.findOneAndUpdate(
+    { key: "default" },
+    {
+      key: "default",
+      hotelName: "Grand Horizon 3D Hotel",
+      escalationEnabled: true,
+      defaultSlaMinutes: 30,
+      allowGuestCustomDining: true,
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
 
   for (const item of SEED_CATALOG) {
     await IssueCatalog.findOneAndUpdate(

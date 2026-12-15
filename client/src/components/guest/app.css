@@ -1,0 +1,860 @@
+/* Guest app. Dark by default (matches the admin reference), light when the phone asks for it.
+   Radius rule: cards 14px, buttons and inputs 10px, status pills fully round. */
+.ga {
+  --bg: #141017;
+  --surface: #1d1722;
+  --surface-2: #261e2c;
+  --line: rgb(236 226 245 / 0.1);
+  --text: #efe9f3;
+  --muted: #a89eb1;
+  --accent: #c4a3e0;
+  --accent-ink: #1b1321;
+  --danger: #f08a8a;
+  --ok: #6fcf97;
+  --info: #7fb2f0;
+  --warn: #f0a85e;
+  --hold: #e8cf6a;
+  --r-card: 14px;
+  --r-ctl: 10px;
+  color-scheme: dark;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: 500 15px/1.5 "Manrope Variable", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: light) {
+  .ga {
+    --bg: #f6f4f8;
+    --surface: #ffffff;
+    --surface-2: #efeaf3;
+    --line: rgb(40 24 56 / 0.1);
+    --text: #1d1822;
+    --muted: #625a6b;
+    --accent: #7b4fa6;
+    --accent-ink: #ffffff;
+    --danger: #b3261e;
+    --ok: #1e7d4a;
+    --info: #2463b0;
+    --warn: #a95a0c;
+    --hold: #846a00;
+    color-scheme: light;
+  }
+}
+.ga *,
+.ga *::before,
+.ga *::after {
+  box-sizing: border-box;
+}
+.ga :is(h1, h2, h3, p, ul, ol) {
+  margin: 0;
+}
+.ga h1 {
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+.ga h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.ga i {
+  font-style: normal;
+}
+.ga small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ga a {
+  color: inherit;
+  text-decoration: none;
+}
+.ga button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.ga button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.ga :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ga .lucide {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+  flex-shrink: 0;
+}
+
+/* Buttons */
+.ga :is(.ga-btn, .lr-primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: var(--r-ctl);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 0.15s, filter 0.15s;
+}
+.ga :is(.ga-btn, .lr-primary):hover {
+  filter: brightness(1.06);
+}
+.ga :is(.ga-btn, .lr-primary):active {
+  transform: scale(0.98);
+}
+.ga .ga-wide {
+  width: 100%;
+}
+.ga :is(.ga-ghost, .lr-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  min-height: 40px;
+}
+.ga .ga-iconbtn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-ctl);
+  color: var(--muted);
+}
+.ga .ga-iconbtn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Layout helpers used by the shared guest components */
+.ga :is(.ga-row, .lr-row) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.ga :is(.ga-between, .lr-between) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ga .lr-eyebrow {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ga .ga-empty {
+  color: var(--muted);
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-card);
+}
+.ga .ga-error,
+.ga [role="alert"] {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* Login */
+.ga.ga-login {
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  /* styles.css gives every <main> a card look; the login screen does not want it */
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.ga .ga-card {
+  width: min(400px, 100%);
+  padding: 28px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.ga-card form,
+.ga-card {
+  display: grid;
+  gap: 12px;
+}
+.ga .ga-card p {
+  color: var(--muted);
+}
+.ga .ga-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  color: var(--accent);
+}
+.ga .ga-card label {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+.ga .ga-code {
+  font: 700 24px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Forms */
+.ga :is(input, select, textarea) {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 13px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+.ga input[type="file"] {
+  padding: 9px;
+}
+.ga :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ga-main form {
+  display: grid;
+  gap: 14px;
+}
+.ga-main form label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* App shell: top bar, tabs, content */
+.ga-app {
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+.ga .ga-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.ga .ga-top .ga-row {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.ga .ga-tabs {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.ga .ga-tabs a {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  border-radius: var(--r-ctl);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ga .ga-tabs a.active {
+  color: var(--accent);
+  background: var(--surface-2);
+}
+.ga .ga-main {
+  display: grid;
+  gap: 16px;
+  width: min(760px, 100%);
+  max-width: none;
+  margin: 0 auto;
+  padding: 20px 16px 32px;
+  /* styles.css gives every <main> a card look; the guest app does not want it */
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.ga .ga-alert {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 16px 0;
+  padding: 10px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  color: var(--warn);
+  font-size: 14px;
+}
+.ga .ga-alert button {
+  color: var(--accent);
+  font-weight: 700;
+}
+@media (min-width: 900px) {
+  .ga-app {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: auto auto 1fr;
+    padding-bottom: 0;
+  }
+  .ga .ga-top {
+    grid-column: 1 / -1;
+    padding: 12px 24px;
+  }
+  .ga .ga-tabs {
+    position: sticky;
+    top: 64px;
+    grid-row: 2 / 4;
+    align-self: start;
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 20px 12px;
+    background: none;
+    border: 0;
+  }
+  .ga .ga-tabs a {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    font-size: 15px;
+  }
+  .ga .ga-alert,
+  .ga .ga-main {
+    grid-column: 2;
+  }
+  .ga .ga-main {
+    margin: 0;
+    padding: 28px 32px 48px;
+  }
+}
+
+/* Loading */
+.ga.ga-loading {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.ga .ga-skeleton {
+  display: grid;
+  gap: 12px;
+}
+.ga .ga-skeleton span {
+  height: 88px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.ga .ga-skeleton span:first-child {
+  height: 48px;
+  width: 60%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ga .ga-skeleton span {
+    animation: ga-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes ga-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Visual room: fills the screen between the top bar and the tabs */
+.ga .ga-main.ga-full {
+  width: 100%;
+  padding: 0;
+}
+.ga .ga-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 63px - 70px - env(safe-area-inset-bottom));
+  min-height: 460px;
+  background: radial-gradient(120% 80% at 50% 35%, var(--surface-2), var(--bg));
+}
+/* The 3D canvas and its hotspots live in the stage, so nothing covers them */
+.ga .ga-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.ga .ga-stage > div,
+.ga .ga-stage > .lr-plan {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+.ga .ga-stage .lr-plan {
+  padding: 56px 16px 16px;
+}
+.ga .ga-float {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+.ga .ga-float-top {
+  top: 12px;
+  right: 12px;
+}
+.ga .ga-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+}
+.ga .ga-chip .lucide {
+  width: 16px;
+  height: 16px;
+}
+.ga .ga-panel {
+  position: relative;
+  z-index: 5;
+  margin: 0 12px 12px;
+  display: grid;
+  gap: 6px;
+  max-height: 45%;
+  overflow: auto;
+  padding: 14px;
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+}
+.ga .ga-panel strong {
+  font-size: 17px;
+}
+.ga .ga-cap {
+  text-transform: capitalize;
+}
+.ga .ga-panel .ga-iconbtn {
+  width: 34px;
+  height: 34px;
+}
+.ga .ga-compact {
+  gap: 2px;
+  padding: 10px 12px;
+}
+.ga .ga-compact .ga-options {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ga .ga-compact .ga-options button {
+  flex-shrink: 0;
+  min-height: 40px;
+}
+.ga .ga-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ga .ga-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  text-transform: capitalize;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.ga .ga-options button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+.ga .ga-options button:not(:disabled):active {
+  transform: scale(0.97);
+}
+.ga .ga-options em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--warn);
+}
+.ga .ga-options svg {
+  width: 16px;
+  height: 16px;
+}
+@media (min-width: 900px) {
+  .ga .ga-visual {
+    height: calc(100dvh - 67px);
+  }
+  /* Wide screens: room on the left, panel as a column on the right */
+  .ga .ga-visual {
+    flex-direction: row;
+  }
+  .ga .ga-panel {
+    width: 360px;
+    max-height: none;
+    margin: 64px 16px 16px 0;
+    align-self: start;
+  }
+  .ga .ga-compact .ga-options {
+    flex-wrap: wrap;
+  }
+}
+
+/* Status pills: same colours as the manager map */
+.ga :is(.ga-pill, .lr-badge) {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.ga .ga-ready,
+.ga .ga-resolved {
+  color: var(--ok);
+}
+.ga .ga-occupied,
+.ga .ga-accepted,
+.ga .ga-assigned {
+  color: var(--info);
+}
+.ga .ga-cleaning_requested,
+.ga .ga-open {
+  color: var(--warn);
+}
+.ga .ga-cleaning_in_progress,
+.ga .ga-in_progress {
+  color: var(--hold);
+}
+.ga .ga-maintenance {
+  color: var(--danger);
+}
+.ga .ga-do_not_disturb {
+  color: var(--accent);
+}
+
+/* Shared components: request form, tickets, dining, room */
+.ga :is(.lr-chips) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ga .lr-chips button,
+.ga .lr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.ga .lr-chips button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.ga .lr-chips svg {
+  width: 16px;
+  height: 16px;
+}
+.ga :is(.lr-record, .lr-banner) {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.ga .lr-banner {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.ga .lr-record ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ga .lr-record li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ga .lr-record li.lr-done {
+  color: var(--text);
+}
+.ga .lr-record li.lr-done svg {
+  color: var(--ok);
+}
+.ga .lr-record li[aria-current="step"] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.ga .lr-record li small {
+  margin-left: auto;
+}
+.ga .lr-photo {
+  max-width: 220px;
+  border-radius: var(--r-ctl);
+}
+.ga .lr-split {
+  display: grid;
+  gap: 16px;
+}
+.ga .lr-split > div {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.ga .lr-dish {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.ga .lr-dish[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.ga .lr-dish span {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.ga .lr-dish img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: var(--r-ctl);
+}
+.ga .lr-dish > .lucide {
+  color: var(--accent);
+}
+.ga .lr-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: left;
+  text-transform: capitalize;
+}
+.ga .lr-item[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.ga .lr-room {
+  display: grid;
+  gap: 16px;
+}
+.ga .lr-room > section {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.ga .lr-room > section > p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ga .lr-view {
+  position: relative;
+  height: clamp(300px, 52vh, 520px);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.ga .lr-view > .lr-row {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+}
+.ga .lr-plan {
+  width: 100%;
+  height: 100%;
+  padding: 24px 20px 64px;
+}
+/* Map-style markers: round glyph badge, white ring, pointer tail, coloured by state */
+.ga .lr-spot {
+  --pin: #2b2233;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 8px;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: var(--pin);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+  transition: background 0.2s;
+}
+.ga .lr-spot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  translate: -50% 0;
+  border: 6px solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+}
+.ga .lr-spot svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.2;
+}
+.ga .lr-spot:hover {
+  --pin: #4a3a58;
+}
+.ga .lr-spot[data-status="needs_attention"] {
+  --pin: #b8680f;
+}
+.ga .lr-spot[data-status="not_working"],
+.ga .lr-spot[data-alert] {
+  --pin: #c2333f;
+}
+.ga .lr-spot[aria-pressed="true"] {
+  z-index: 3;
+  --pin: #7b4fa6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ga .lr-spot[data-alert]::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    border: 2px solid #ff5a66;
+    animation: ga-ping 1.6s ease-out infinite;
+  }
+}
+@keyframes ga-ping {
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@media (min-width: 900px) {
+  .ga .lr-room {
+    grid-template-columns: 1.4fr 1fr;
+  }
+  .ga .lr-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Login method switch */
+.ga .ga-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.ga .ga-seg button {
+  min-height: 38px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.ga .ga-seg button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+/* Top bar: account link and notification badge */
+.ga .ga-who {
+  display: grid;
+  line-height: 1.25;
+}
+.ga .ga-bell {
+  position: relative;
+}
+.ga .ga-bell span {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+/* Their request form hides steps with the hidden attribute */
+.ga form[hidden] {
+  display: none;
+}
+.ga h3 {
+  margin: 0;
+  font-size: 16px;
+}

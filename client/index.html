@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hotel 3D Operations Map</title>
+    <script>
+      if (/^\/guest(?:\/|$)/.test(location.pathname)) {
+        const icon = document.createElement("link");
+        icon.rel = "icon";
+        icon.href = "/assets/hotel/crest.svg";
+        document.head.append(icon);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { formatDuration } from "../utils/operationsTime.js";
+import "./operations.css";
 import { AuthBar, NavLinks, ReconnectingBanner } from "../components/AuthBar.jsx";
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
-const SERVICES = ["breakfast", "lunch", "dinner"];
+const SERVICES = ["breakfast", "lunch", "dinner", "outside"];
+const serviceLabel = (service) => service === "outside" ? "Outside service" : service.toUpperCase();
 
 const DEFAULT_TEMPLATES = {
   breakfast: {
@@ -21,6 +24,7 @@ const DEFAULT_TEMPLATES = {
     preorderCutoffTime: "14:30",
     slotsText: "12:30, 13:00, 13:30, 14:00, 14:30",
   },
+  outside: { serviceStartTime: "", serviceEndTime: "", preorderCutoffTime: "", slotsText: "" },
   dinner: {
     serviceStartTime: "19:00",
     serviceEndTime: "23:30",
@@ -37,11 +41,45 @@ function formatTime12h(hhmm) {
   return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
+function OrderTimeline({ order, hotelOffset }) {
+  const hotelTimestamp = (value) => new Date(Date.parse(value) + hotelOffset * 60000)
+    .toLocaleString(undefined, { timeZone: "UTC" });
+  const persisted = order.timeline || [];
+  const fallback = ["suggested", "confirmed", "preparing", "ready", "served", "declined"]
+    .filter((status) => order[status + "At"] && !persisted.some((event) => event.status === status))
+    .map((status) => ({ status, timestamp: order[status + "At"],
+      time: status === "suggested" ? order.suggestedTime : status === "confirmed" ? order.confirmedTime : undefined }));
+  const events = [...persisted, ...fallback].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+  return <details className="ops-order-timeline">
+    <summary>Order history · hotel time</summary>
+    <ul>
+      {order.requestedAt && <li>Requested · {hotelTimestamp(order.requestedAt)}</li>}
+      {events.map((event, index) => (
+        <li key={event.timestamp + index}>
+          {event.response ? "Guest " + event.response + " the proposal" : event.status}
+          {event.time && " · " + formatTime12h(event.time)}
+          <small className="block-muted">{hotelTimestamp(event.timestamp)}</small>
+          {event.reason && <small className="block-muted">{event.reason}</small>}
+        </li>
+      ))}
+    </ul>
+  </details>;
+}
+
 export default function Kitchen() {
-  const { canManageKitchen } = useAuth();
+  const { canManageKitchen, isAdmin } = useAuth();
+  const [query] = useSearchParams();
+  const requestedOrder = query.get("order");
   const { showSuccess, showError } = useToast();
 
-  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedDate, setSelectedDate] = useState(() => query.get("date") || "");
+  const [now, setNow] = useState(Date.now());
+  const [resolvedDate, setResolvedDate] = useState("");
+  const [hotelDate, setHotelDate] = useState("");
+  const [hotelOffset, setHotelOffset] = useState(330);
+  const editState = useRef({ key: "", dirty: false });
+  const loadGeneration = useRef(0);
+  const [allergyReviewed, setAllergyReviewed] = useState({});
   const [activeService, setActiveService] = useState("dinner");
   const [menus, setMenus] = useState([]);
   const [preorders, setPreorders] = useState([]);
@@ -61,6 +99,9 @@ export default function Kitchen() {
     slotsText: DEFAULT_TEMPLATES.dinner.slotsText,
     dishes: [],
     published: false,
+    orderingStartTime: "",
+    orderingWindowsText: "",
+    allowCustom: true,
   });
 
   const [newDish, setNewDish] = useState({
@@ -71,10 +112,11 @@ export default function Kitchen() {
   });
 
   const loadKitchen = useCallback(
-    async ({ silent = false, dateOverride } = {}) => {
+    async ({ silent = false } = {}) => {
+      const generation = ++loadGeneration.current;
       try {
         if (!silent) setLoading(true);
-        const queryDate = dateOverride !== undefined ? dateOverride : selectedDate;
+        const queryDate = selectedDate;
         const params = queryDate ? { date: queryDate } : {};
         const [menusRes, ordersRes] = await Promise.all([
           api.get("/api/dining/menus", { params }),
@@ -83,10 +125,10 @@ export default function Kitchen() {
             : Promise.resolve({ data: { preorders: [] } }),
         ]);
 
-        const resolvedDate = menusRes.data?.date || queryDate;
-        if (!queryDate && resolvedDate) {
-          setSelectedDate(resolvedDate);
-        }
+        if (generation !== loadGeneration.current) return;
+        setResolvedDate(menusRes.data.date);
+        setHotelDate(menusRes.data.hotelNow.date);
+        setHotelOffset(menusRes.data.hotelNow.timezoneOffsetMinutes);
         setMenus(Array.isArray(menusRes.data?.menus) ? menusRes.data.menus : []);
         setPreorders(
           Array.isArray(ordersRes.data?.preorders) ? ordersRes.data.preorders : [],
@@ -98,7 +140,7 @@ export default function Kitchen() {
           showError(getApiErrorMessage(err, "Could not load kitchen data."));
         }
       } finally {
-        if (!silent) setLoading(false);
+        if (generation === loadGeneration.current) setLoading(false);
       }
     },
     [selectedDate, canManageKitchen, showError],
@@ -106,7 +148,30 @@ export default function Kitchen() {
 
   useEffect(() => {
     loadKitchen();
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        setNow(Date.now());
+        if (!editState.current.dirty) loadKitchen({ silent: true });
+      }
+    }, 30000);
+    return () => clearInterval(timer);
   }, [loadKitchen]);
+
+  useEffect(() => {
+    if (!requestedOrder || !resolvedDate || !canManageKitchen || query.get("date")) return;
+    const controller = new AbortController();
+    api.get("/api/dining/preorders/" + encodeURIComponent(requestedOrder), { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted && data.date !== resolvedDate) setSelectedDate(data.date);
+    }).catch((error) => {
+      if (!controller.signal.aborted) showError(getApiErrorMessage(error, "The requested order could not be loaded."));
+    });
+    return () => controller.abort();
+  }, [requestedOrder, resolvedDate, canManageKitchen, query, showError]);
+
+  useEffect(() => {
+    if (!requestedOrder || !preorders.some((item) => item._id === requestedOrder)) return;
+    document.getElementById("order-" + requestedOrder)?.scrollIntoView({ block: "nearest" });
+  }, [requestedOrder, preorders]);
 
   const currentMenu = useMemo(
     () => menus.find((m) => m.service === activeService) || null,
@@ -114,6 +179,9 @@ export default function Kitchen() {
   );
 
   useEffect(() => {
+    const key = resolvedDate + ":" + activeService;
+    if (editState.current.key === key && editState.current.dirty) return;
+    editState.current = { key, dirty: false };
     if (currentMenu) {
       setMenuForm({
         serviceStartTime: currentMenu.serviceStartTime,
@@ -122,6 +190,10 @@ export default function Kitchen() {
         slotsText: (currentMenu.availableSlots || []).join(", "),
         dishes: (currentMenu.dishes || []).map((d) => ({ ...d })),
         published: Boolean(currentMenu.published),
+        orderingStartTime: currentMenu.orderingStartTime || "",
+        orderingWindowsText: (currentMenu.orderingWindows || []).map(({ start, end }) => start + "-" + end).join(", "),
+        allowCustom: currentMenu.allowCustom !== false,
+        version: currentMenu.__v ?? 0,
       });
     } else {
       const tpl = DEFAULT_TEMPLATES[activeService];
@@ -132,13 +204,21 @@ export default function Kitchen() {
         slotsText: tpl.slotsText,
         dishes: [],
         published: false,
+        orderingStartTime: "",
+        orderingWindowsText: "",
+        allowCustom: true,
       });
     }
-  }, [currentMenu, activeService]);
+  }, [currentMenu, activeService, resolvedDate]);
+
+  function changeMenu(update) {
+    editState.current.dirty = true;
+    setMenuForm(update);
+  }
 
   const { isReconnecting } = useRoomSocket({
     onDiningMenuUpdated: (updatedMenu) => {
-      if (updatedMenu?.date === selectedDate) {
+      if (updatedMenu?.date === resolvedDate) {
         setMenus((prev) => {
           const exists = prev.some((m) => m.service === updatedMenu.service);
           return exists
@@ -150,7 +230,7 @@ export default function Kitchen() {
       }
     },
     onPreorderCreated: (order) => {
-      if (!selectedDate || order.date === selectedDate) {
+      if (!resolvedDate || order.date === resolvedDate) {
         setPreorders((prev) => {
           if (prev.some((o) => o._id === order._id)) return prev;
           return [...prev, order];
@@ -159,9 +239,11 @@ export default function Kitchen() {
       }
     },
     onPreorderUpdated: (order) => {
-      setPreorders((prev) =>
-        prev.map((o) => (o._id === order._id ? order : o)),
-      );
+      setNow(Date.now());
+      if (order.date !== resolvedDate) return;
+      setPreorders((previous) => previous.some((item) => item._id === order._id)
+        ? previous.map((item) => (item._id === order._id && (item.__v ?? 0) <= (order.__v ?? 0) ? order : item))
+        : [...previous, order]);
     },
     onReconnect: async () => {
       await loadKitchen({ silent: true });
@@ -175,7 +257,7 @@ export default function Kitchen() {
       showError("Enter a dish name.");
       return;
     }
-    setMenuForm((prev) => ({
+    changeMenu((prev) => ({
       ...prev,
       dishes: [
         ...prev.dishes,
@@ -184,6 +266,7 @@ export default function Kitchen() {
           dietary: newDish.dietary,
           description: newDish.description.trim(),
           allergens: newDish.allergens.trim(),
+          available: true,
         },
       ],
     }));
@@ -191,7 +274,7 @@ export default function Kitchen() {
   }
 
   function handleRemoveDish(index) {
-    setMenuForm((prev) => ({
+    changeMenu((prev) => ({
       ...prev,
       dishes: prev.dishes.filter((_, i) => i !== index),
     }));
@@ -211,16 +294,25 @@ export default function Kitchen() {
     try {
       setSavingMenu(true);
       const { data } = await api.put("/api/dining/menus", {
-        date: selectedDate,
+        date: resolvedDate,
         service: activeService,
         serviceStartTime: menuForm.serviceStartTime,
         serviceEndTime: menuForm.serviceEndTime,
         preorderCutoffTime: menuForm.preorderCutoffTime,
+        orderingStartTime: menuForm.orderingStartTime,
+        allowCustom: menuForm.allowCustom,
+        version: menuForm.version ?? null,
+        ...(activeService === "outside" && { orderingWindows: menuForm.orderingWindowsText.split(",")
+          .map((value) => value.trim()).filter(Boolean).map((value) => {
+            const [start, end, extra] = value.split("-").map((time) => time.trim());
+            return { start, end: extra === undefined ? end : "" };
+          }) }),
         availableSlots,
         dishes: menuForm.dishes,
         published: publishFlag,
       });
 
+      editState.current.dirty = false;
       setMenus((prev) => {
         const exists = prev.some((m) => m.service === data.service);
         return exists
@@ -237,10 +329,29 @@ export default function Kitchen() {
     }
   }
 
+  async function unpublishMenu() {
+    try {
+      setSavingMenu(true);
+      const { data } = await api.patch("/api/dining/menus/" + currentMenu._id + "/publish", {
+        published: false, version: currentMenu.__v,
+      });
+      setMenus((previous) => previous.map((menu) => menu._id === data._id ? data : menu));
+      showSuccess("Menu unpublished.");
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Failed to unpublish the menu."));
+    } finally {
+      setSavingMenu(false);
+    }
+  }
+
   async function handleOrderAction(orderId, payload) {
     try {
       setBusyOrderId(orderId);
-      const { data } = await api.patch(`/api/dining/preorders/${orderId}`, payload);
+      const order = preorders.find((item) => item._id === orderId);
+      const { data } = await api.patch(`/api/dining/preorders/${orderId}`, {
+        ...payload, expectedStatus: order.status, version: order.__v,
+        allergyConfirmed: Boolean(allergyReviewed[orderId]),
+      });
       setPreorders((prev) =>
         prev.map((o) => (o._id === orderId ? data : o)),
       );
@@ -255,7 +366,7 @@ export default function Kitchen() {
   }
 
   const ordersByService = useMemo(() => {
-    const grouped = { breakfast: [], lunch: [], dinner: [] };
+    const grouped = Object.fromEntries(SERVICES.map((service) => [service, []]));
     for (const order of preorders) {
       if (grouped[order.service]) {
         grouped[order.service].push(order);
@@ -305,16 +416,14 @@ export default function Kitchen() {
                 type="date"
                 className="editor-text-input"
                 style={{ width: 140 }}
-                value={selectedDate}
-                onChange={(e) => {
-                  setSelectedDate(e.target.value);
-                  loadKitchen({ dateOverride: e.target.value });
-                }}
+                value={selectedDate || hotelDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
               />
             </label>
           </div>
 
           <div className="filter-bar">
+            {selectedDate && <button type="button" className="editor-btn" onClick={() => setSelectedDate("")}>Today</button>}
             {SERVICES.map((svc) => {
               const found = menus.find((m) => m.service === svc);
               return (
@@ -324,7 +433,7 @@ export default function Kitchen() {
                   className={`editor-btn ${activeService === svc ? "editor-btn-primary" : ""}`}
                   onClick={() => setActiveService(svc)}
                 >
-                  {svc.toUpperCase()} {found?.published ? "• Published" : "• Draft"}
+                  {serviceLabel(svc)} {found?.published ? (found.hasDraft ? "· Published, draft pending" : "· Published") : ""}
                 </button>
               );
             })}
@@ -337,7 +446,7 @@ export default function Kitchen() {
                 type="time"
                 value={menuForm.serviceStartTime}
                 onChange={(e) =>
-                  setMenuForm({ ...menuForm, serviceStartTime: e.target.value })
+                  changeMenu({ ...menuForm, serviceStartTime: e.target.value })
                 }
               />
             </label>
@@ -347,9 +456,14 @@ export default function Kitchen() {
                 type="time"
                 value={menuForm.serviceEndTime}
                 onChange={(e) =>
-                  setMenuForm({ ...menuForm, serviceEndTime: e.target.value })
+                  changeMenu({ ...menuForm, serviceEndTime: e.target.value })
                 }
               />
+            </label>
+            <label className="form-field">
+              <span>Ordering opens {activeService === "outside" ? "(or enter windows below)" : "(optional)"}</span>
+              <input type="time" value={menuForm.orderingStartTime}
+                onChange={(event) => changeMenu({ ...menuForm, orderingStartTime: event.target.value })} />
             </label>
             <label className="form-field">
               <span>Preorder Cutoff (HH:MM)</span>
@@ -357,7 +471,7 @@ export default function Kitchen() {
                 type="time"
                 value={menuForm.preorderCutoffTime}
                 onChange={(e) =>
-                  setMenuForm({ ...menuForm, preorderCutoffTime: e.target.value })
+                  changeMenu({ ...menuForm, preorderCutoffTime: e.target.value })
                 }
               />
             </label>
@@ -367,12 +481,21 @@ export default function Kitchen() {
                 type="text"
                 value={menuForm.slotsText}
                 onChange={(e) =>
-                  setMenuForm({ ...menuForm, slotsText: e.target.value })
+                  changeMenu({ ...menuForm, slotsText: e.target.value })
                 }
               />
             </label>
           </div>
 
+          {activeService === "outside" && <label className="form-field">
+            <span>Ordering windows (24h ranges separated by commas)</span>
+            <input value={menuForm.orderingWindowsText || ""} placeholder="08:00-10:00, 15:00-17:00"
+              onChange={(event) => changeMenu({ ...menuForm, orderingWindowsText: event.target.value })} />
+          </label>}
+          <label className="perm-check">
+            <input type="checkbox" checked={menuForm.allowCustom} onChange={(event) =>
+              changeMenu({ ...menuForm, allowCustom: event.target.checked })} /> Accept custom meal requests for this service
+          </label>
           <div className="kitchen-dishes-box">
             <h3>Dishes ({menuForm.dishes.length})</h3>
             <div className="form-fields-row">
@@ -453,6 +576,12 @@ export default function Kitchen() {
                         </div>
                       )}
                     </div>
+                    <div className="form-fields-row">
+                      <label className="perm-check"><input type="checkbox" checked={d.available !== false} onChange={(event) =>
+                        changeMenu({ ...menuForm, dishes: menuForm.dishes.map((dish, i) => i === idx ? { ...dish, available: event.target.checked } : dish) })} /> Available to order</label>
+                      <label className="form-field">Image URL<input type="url" value={d.imageUrl || ""} placeholder="https://"
+                        onChange={(event) => changeMenu({ ...menuForm, dishes: menuForm.dishes.map((dish, i) => i === idx ? { ...dish, imageUrl: event.target.value } : dish) })} /></label>
+                    </div>
                     <button
                       type="button"
                       className="editor-btn editor-btn-danger"
@@ -488,28 +617,35 @@ export default function Kitchen() {
                   ? "Update Published Menu"
                   : "Publish Menu"}
             </button>
+            {currentMenu?.published && <button type="button" className="editor-btn editor-btn-danger"
+              disabled={savingMenu || editState.current.dirty} onClick={unpublishMenu}>Unpublish menu</button>}
+            {editState.current.dirty && <button type="button" className="editor-btn" onClick={() => {
+              editState.current.dirty = false;
+              loadKitchen();
+            }}>Discard edits and reload</button>}
           </div>
         </section>
 
         <section className="panel-card form-grid">
-          <h2>2. Preorder Queue (Grouped by Service & Arrival Time)</h2>
+          <h2>Preorder queue</h2>
+          {isAdmin && <p className="page-subtitle">Admin and Chef can confirm, propose times, decline, and update kitchen progress. Guests respond to proposed times from their own stay.</p>}
           {loading ? (
             <p className="page-subtitle">Loading preorders…</p>
           ) : (
             SERVICES.map((svc) => {
               const list = ordersByService[svc];
               const svcMenu = menus.find((m) => m.service === svc);
-              const slots = svcMenu?.availableSlots || [];
+              const slots = svcMenu?.publishedSlots || [];
 
               return (
                 <div key={svc} className="kitchen-queue-group">
                   <h3>
-                    {svc.toUpperCase()} ({list.length})
+                    {serviceLabel(svc)} ({list.length})
                   </h3>
                   {list.length === 0 ? (
                     <p className="room-card-meta">No preorders for {svc}.</p>
                   ) : (
-                    <div className="table-wrap">
+                    <div className="table-wrap ops-kitchen-table" tabIndex={0} aria-label={serviceLabel(svc) + " order table"}>
                       <table className="data-table">
                         <thead>
                           <tr>
@@ -518,12 +654,15 @@ export default function Kitchen() {
                             <th>Servings</th>
                             <th>Dietary Notes</th>
                             <th>Requested Time</th>
-                            <th>Status</th>
+                            <th>Status and delay</th>
+                            <th>Timeline</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
                           {list.map((order) => {
+                            const delayMs = order.status === "declined" || !order.dueAt ? 0 :
+                              order.status === "served" ? order.delayMs : Math.max(0, now - Date.parse(order.dueAt));
                             const nextLabel =
                               order.status === "confirmed"
                                 ? "Preparing"
@@ -534,9 +673,10 @@ export default function Kitchen() {
                                     : null;
 
                             return (
-                              <tr key={order._id}>
+                              <tr id={"order-" + order._id} key={order._id} className={requestedOrder === order._id ? "ops-order-focus" : undefined}>
                                 <td>
                                   <strong>{order.roomName}</strong>
+                                  <div className="room-card-meta">{order.reference}</div>
                                   <div className="room-card-meta">
                                     {order.guestName}
                                   </div>
@@ -550,7 +690,15 @@ export default function Kitchen() {
                                   )}
                                 </td>
                                 <td>{order.servings}</td>
-                                <td>{order.dietaryNotes || "—"}</td>
+                                <td>{order.dietaryNotes || "—"}
+                                  {order.dishAllergens && <small className="block-muted">Dish allergens · {order.dishAllergens}</small>}
+                                  {order.allergyInfo && <div>Allergies · {order.allergyInfo}
+                                    {order.allergyConfirmed ? <small className="block-muted">Acknowledged</small> :
+                                      ["pending", "suggested"].includes(order.status) && <label className="perm-check">
+                                        <input type="checkbox" checked={Boolean(allergyReviewed[order._id])} onChange={(event) =>
+                                          setAllergyReviewed((items) => ({ ...items, [order._id]: event.target.checked }))} /> Reviewed</label>}
+                                  </div>}
+                                </td>
                                 <td>
                                   {formatTime12h(order.requestedTime)}
                                   {order.confirmedTime && (
@@ -569,17 +717,22 @@ export default function Kitchen() {
                                   <span className={`dining-status-pill st-${order.status}`}>
                                     {order.status}
                                   </span>
+                                  {delayMs > 0 && <small className="block-muted ops-overdue">
+                                    {formatDuration(delayMs)} after {order.timeBasis} time
+                                  </small>}
                                   {order.declineReason && (
                                     <div className="room-card-meta">
                                       {order.declineReason}
                                     </div>
                                   )}
                                 </td>
+                                <td><OrderTimeline order={order} hotelOffset={hotelOffset} /></td>
                                 <td>
                                   <div className="table-actions">
                                     {(order.status === "pending" ||
                                       order.status === "suggested") && (
                                       <>
+                                        {order.status === "pending" && (
                                         <button
                                           type="button"
                                           className="editor-btn editor-btn-save"
@@ -592,6 +745,7 @@ export default function Kitchen() {
                                         >
                                           Confirm
                                         </button>
+                                        )}
                                         <button
                                           type="button"
                                           className="editor-btn"

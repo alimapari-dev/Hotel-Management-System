@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 export const USER_ROLES = [
+  "super_admin",
   "admin",
   "chef",
   "frontdesk",
@@ -8,6 +9,19 @@ export const USER_ROLES = [
   "maintenance",
   "guest",
 ];
+
+export const STAFF_DEPARTMENTS = [
+  "management",
+  "frontdesk",
+  "housekeeping",
+  "maintenance",
+  "electrician",
+  "plumber",
+  "it",
+  "kitchen",
+];
+
+export const STAFF_AVAILABILITY = ["available", "busy", "off_duty"];
 
 const userSchema = new mongoose.Schema(
   {
@@ -23,6 +37,8 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    guestLoginId: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
+    demoGuest: { type: Boolean, default: false },
     passwordHash: {
       type: String,
       required: true,
@@ -33,8 +49,24 @@ const userSchema = new mongoose.Schema(
       required: true,
       default: "guest",
     },
+    department: {
+      type: String,
+      enum: STAFF_DEPARTMENTS,
+      default: "management",
+      trim: true,
+    },
+    availability: {
+      type: String,
+      enum: STAFF_AVAILABILITY,
+      default: "available",
+      trim: true,
+    },
+    active: {
+      type: Boolean,
+      default: true,
+    },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 const User = mongoose.model("User", userSchema);

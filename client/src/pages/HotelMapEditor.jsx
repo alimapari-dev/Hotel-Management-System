@@ -1020,10 +1020,10 @@ export default function HotelMapEditor() {
           <div className="map-3d-preview-pane">
             <div className="map-preview-badge">Live 3D Preview — Floor {activeFloor}</div>
             <Canvas shadows camera={{ position: [12, 12, 14], fov: 45 }}>
-              <color attach="background" args={["#0f172a"]} />
+              <color attach="background" args={["#141017"]} />
               <ambientLight intensity={0.65} />
               <directionalLight position={[12, 18, 12]} intensity={1.1} />
-              <gridHelper args={[36, 36, "#334155", "#1e293b"]} position={[0, -0.01, 0]} />
+              <gridHelper args={[36, 36, "#3a2f43", "#221b27"]} position={[0, -0.01, 0]} />
 
               {floorRooms.map((room) => {
                 const bounds = getRoomBounds(room);

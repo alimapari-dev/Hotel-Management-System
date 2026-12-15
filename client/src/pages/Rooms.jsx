@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AuthBar, NavLinks, ReconnectingBanner } from "../components/AuthBar.jsx";
+import PortalLayout from "../components/PortalLayout.jsx";
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
@@ -16,7 +16,7 @@ import {
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
 export default function Rooms() {
-  const { isAdmin, canUpdateStatus } = useAuth();
+  const { canBuildStructure, canUpdateStatus } = useAuth();
   const { showSuccess, showError } = useToast();
 
   const [rooms, setRooms] = useState([]);
@@ -81,9 +81,22 @@ export default function Rooms() {
     }
   }
 
+  async function handleAmenityCondition(roomId, amenityIndex, status) {
+    try {
+      const { data } = await api.patch(`/api/rooms/${roomId}/amenities-status`, {
+        amenityIndex,
+        status,
+      });
+      setRooms((prev) => prev.map((r) => (r._id === roomId ? data : r)));
+      showSuccess("Amenity condition updated.");
+    } catch (err) {
+      showError(getApiErrorMessage(err, "Could not update amenity condition."));
+    }
+  }
+
   async function handleDelete(roomId) {
-    if (!isAdmin) {
-      showError("Only admin can delete rooms.");
+    if (!canBuildStructure) {
+      showError("Only Super Admin can delete rooms.");
       return;
     }
 
@@ -103,27 +116,20 @@ export default function Rooms() {
   }
 
   return (
-    <div className="rooms-page">
-      <ReconnectingBanner isReconnecting={isReconnecting} />
-
+    <PortalLayout
+      panel="admin"
+      title="Room Management"
+      subtitle="Update operational room statuses, housekeeping states, and amenity working conditions"
+      reconnecting={isReconnecting}
+      actions={
+        canBuildStructure && (
+          <Link to="/super-admin/hotel-builder" className="status-nav-link">
+            + New Room
+          </Link>
+        )
+      }
+    >
       <div className="rooms-container">
-        <header className="rooms-header">
-          <div>
-            <h1>Saved Rooms</h1>
-            <p className="rooms-subtitle">
-              Manage floorplans, live room status, and 3D views.
-            </p>
-          </div>
-          <div className="rooms-header-actions">
-            <NavLinks dark />
-            <AuthBar />
-            {isAdmin && (
-              <Link to="/room-editor" className="status-nav-link">
-                + New Room
-              </Link>
-            )}
-          </div>
-        </header>
 
         {error && (
           <div className="editor-error-banner" role="alert">
@@ -169,7 +175,7 @@ export default function Rooms() {
                         color: statusMeta.color,
                       }}
                     >
-                      {statusMeta.icon} {statusMeta.label}
+                      <statusMeta.Icon size={14} aria-hidden="true" /> {statusMeta.label}
                     </span>
                   </div>
 
@@ -205,41 +211,64 @@ export default function Rooms() {
                       >
                         {ROOM_STATUS_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
-                            {opt.icon} {opt.label}
+                            {opt.label}
                           </option>
                         ))}
                       </select>
                     </label>
                   </div>
 
-                  <div className="room-card-meta">
-                    Amenities: {Array.isArray(room.amenities) ? room.amenities.length : 0}
+                  <div className="room-card-meta" style={{ marginBottom: "8px" }}>
+                    Amenities ({Array.isArray(room.amenities) ? room.amenities.length : 0}):
                   </div>
+                  {Array.isArray(room.amenities) && room.amenities.length > 0 && (
+                    <div className="amenity-status-list">
+                      {room.amenities.map((am, idx) => (
+                        <div key={`${am.type}-${idx}`} className="amenity-status-row">
+                          <span>{am.type}</span>
+                          <select
+                            value={am.status || "working"}
+                            disabled={!canUpdateStatus}
+                            onChange={(e) =>
+                              handleAmenityCondition(room._id, idx, e.target.value)
+                            }
+                          >
+                            <option value="working">Working</option>
+                            <option value="needs_attention">Needs Attention</option>
+                            <option value="not_working">Not Working</option>
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="room-card-actions">
                     <div className="room-card-links">
+                      {canBuildStructure && (
+                        <Link
+                          to={`/super-admin/hotel-builder?roomId=${room._id}`}
+                          className="status-nav-link"
+                        >
+                          Edit Structure
+                        </Link>
+                      )}
                       <Link
-                        to={`/room-editor/${room._id}`}
-                        className="status-nav-link"
-                      >
-                        Open in Editor
-                      </Link>
-                      <Link
-                        to={`/room-3d/${room._id}`}
+                        to={`/admin/map?roomId=${room._id}`}
                         className="editor-link editor-link-3d"
                       >
                         View 3D
                       </Link>
                     </div>
-                    <button
-                      type="button"
-                      className="editor-btn editor-btn-danger"
-                      onClick={() => handleDelete(room._id)}
-                      disabled={deletingId === room._id || !isAdmin}
-                      title={isAdmin ? "Delete room" : "Admin sign-in required"}
-                    >
-                      {deletingId === room._id ? "Deleting…" : "Delete"}
-                    </button>
+                    {canBuildStructure && (
+                      <button
+                        type="button"
+                        className="editor-btn editor-btn-danger"
+                        onClick={() => handleDelete(room._id)}
+                        disabled={deletingId === room._id}
+                      >
+                        {deletingId === room._id ? "Deleting…" : "Delete"}
+                      </button>
+                    )}
                   </div>
                 </article>
               );
@@ -247,6 +276,6 @@ export default function Rooms() {
           </div>
         )}
       </div>
-    </div>
+    </PortalLayout>
   );
 }

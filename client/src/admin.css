@@ -1,4 +1,5 @@
 .portal-admin {
+  --bar-height: 80px;
   --bg: #0b0f10;
   --bg-deep: #080c0d;
   --surface: #191e20;
@@ -22,13 +23,15 @@
 .portal-admin .workspace-topbar { padding-inline: var(--gutter); }
 .portal-admin .sidebar-link.is-active, .portal-admin .segmented-toggle .is-active { background: var(--accent-bg); color: var(--accent); }
 .portal-admin :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.portal-admin a:any-link { text-decoration: none; }
+.portal-admin .ops-dashboard a:hover { color: var(--accent); filter: brightness(1.15); }
 .admin-bar, .admin-bar *, .hotel-map *, .admin-metrics * { box-sizing: border-box; }
 .admin-bar, .admin-bar nav, .admin-bar a, .admin-bar button {
   display: flex; align-items: center; gap: 8px; color: var(--text-2); text-decoration: none;
 }
 .admin-bar {
   position: relative; z-index: 12; justify-content: space-between; padding: 0 var(--gutter);
-  height: 80px; border-bottom: 1px solid var(--line); background: var(--bg);
+  height: var(--bar-height); border-bottom: 1px solid var(--line); background: var(--bg);
 }
 .admin-bar .admin-brand { font-weight: 750; color: white; letter-spacing: -.05em; font-size: 20px; }
 .admin-brand svg { color: var(--accent); }
@@ -45,7 +48,7 @@
   .admin-bar nav a svg { display: none; }
 }
 @media (max-width: 960px) {
-  .admin-bar { height: 66px; }
+  .portal-admin { --bar-height: 66px; }
   .admin-bar .admin-menu { display: flex; }
   .admin-bar nav { display: none; position: absolute; top: 95%; left: var(--gutter); width: 220px; padding: 10px; box-shadow: 0 18px 54px #0009; border-radius: 16px; }
   .admin-bar nav.open { display: grid; }
@@ -59,14 +62,21 @@
     #080e11;
   background-attachment: fixed;
 }
-.hotel-map { display: flex; flex-direction: column; height: max(594px, calc(100svh - 234px)); }
+.hotel-map { display: flex; flex-direction: column; }
+.dashboard-overview {
+  display: flex; flex-direction: column;
+  height: calc(100dvh - var(--bar-height));
+  padding-bottom: clamp(10px, 2dvh, 22px); box-sizing: border-box;
+  margin-bottom: 30px;
+}
+.dashboard-overview .hotel-map:not(.expanded) { flex: 1; min-height: 0; }
 .hotel-map.map-page { height: max(560px, calc(100svh - 106px)); }
 .hotel-map.expanded { position: fixed; inset: 0; height: 100dvh; padding: 0 var(--gutter) 18px; z-index: 30; background: var(--bg); overflow-y: auto; }
 body:has(.hotel-map.expanded) { overflow: hidden; }
 .hotel-map.map-message { justify-content: center; align-items: center; gap: 14px; }
 .hotel-map a, .hotel-map.map-message button { color: var(--accent); }
 .hotel-map .map-head, .map-filters, .hotel-map label:not(.form-field), .map-head h1,
-.room-panel-title, .inspect-row, .room-buttons, .room-buttons button, .map-hint, .hotel-map .map-tag {
+.room-panel-title, .inspect-row, .room-buttons, .room-buttons button, .hotel-map .map-tag {
   display: flex; align-items: center; gap: 9px;
 }
 .map-head { position: relative; justify-content: space-between; padding: 23px 0 10px; }
@@ -77,7 +87,7 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
 .map-head h1 small::before { margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 9px currentColor; }
 .map-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 .map-head p span { cursor: help; }
-.map-filters, .map-head > button, .map-tools, .room-panel {
+.map-filters, .map-head > button, .room-panel {
   background: linear-gradient(130deg,#222728ed,#171b1df5);
   border: 1px solid var(--line-strong); border-radius: 22px;
   box-shadow: 0 8px 22px #0002;
@@ -94,7 +104,7 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
 .hotel-map label:not(.form-field) select:hover { color: var(--accent); }
 .hotel-map select option { color: var(--text); background: var(--surface); }
 .hotel-map label:not(.form-field) select { padding-right: 21px; margin-right: -23px; z-index: 1; }
-.map-head > button, .map-tools button, .room-panel-title button { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 100%; }
+.map-head > button, .room-panel-title button { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 100%; }
 .map-body { display: flex; flex: 1; min-height: 0; align-items: center; gap: 14px; padding: 8px 0 22px; }
 .glass-viewport { position: relative; flex: 1; height: 100%; min-width: 0; overflow: hidden; }
 .glass-viewport canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline-offset: -3px; }
@@ -109,16 +119,12 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
 .glass-viewport canvas { position:relative; }
 .portal-admin .glass-viewport .map-tag[hidden] { display: none; }
 .glass-viewport canvas:active { cursor: grabbing; }
-.map-tools { display: grid; gap: 3px; position: absolute; left: 1px; top: 50%; transform: translateY(-50%); padding: 4px; border-radius: 32px; }
-.map-tools button { width: 36px; height: 36px; color: #d8dedd; }
-.map-tools button[aria-pressed="true"] { color: #111a18; background: var(--accent); }
 .hotel-map button:hover:not(:disabled) { color: var(--accent); background: #34433f; }
 .hotel-map button:disabled { cursor: wait; opacity: .6; }
 .hotel-map .map-tag { background: #171d20ee; border: 1px solid #ffffff33; border-radius: 20px; color: #f9ffff; font-weight: 650; font-size: 12px; padding: 6px 10px; position: absolute; transform: translate(-50%,-50%); box-shadow: 0 4px 15px #0006; gap: 6px; }
 .map-tag span { max-width: 96px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hotel-map .map-tag[aria-pressed="true"] { background: #102e27; border-color: var(--accent); color: #b9ffe8; }
 .map-tag b { background: #fb8a76; color: #271311; padding: 0 5px; border-radius: 20px; }
-.map-hint { position: absolute; bottom: 2px; left: 0; font-size: 12px; color: var(--muted); pointer-events: none; }
 .room-panel { width: clamp(250px,20vw,310px); max-height: 100%; padding: 18px; overflow: auto; scrollbar-width: thin; border-radius: 19px; }
 .room-panel-title, .inspect-row { justify-content: space-between; }
 .room-panel-title > div { display: flex; }
@@ -147,7 +153,7 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
 .hotel-map .report-drawer { position: static; margin: 0; max-height: 85dvh; overflow-y: auto; }
 .hotel-map button.status-nav-link { background: var(--accent); color: #10261d; padding: 10px; }
 
-.admin-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-bottom: 30px; }
+.admin-metrics { display: grid; flex: none; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .admin-metrics > * { position: relative; padding: 19px 22px; height: 190px; border: 1px solid var(--line-strong); border-radius: 20px; background: linear-gradient(125deg,#212627,#171b1d); }
 .admin-metrics > *:hover { border-color: #ffffff42; }
 .admin-metrics a { text-decoration: none; color: inherit; }
@@ -160,7 +166,7 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
 .admin-metrics span, .admin-metrics footer { font-size: 12px; color: var(--muted); }
 .admin-metrics footer { position: absolute; bottom: 18px; left: 22px; right: 22px; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 9px; }
 .admin-metrics footer a { color: #e9eeee; }
-.admin-metrics footer a:hover { color: var(--accent); text-decoration: underline; }
+.admin-metrics footer a:hover { color: var(--accent); }
 .occupancy-bars { display: flex; gap: 3px; margin-top: 12px; height: 24px; }
 .occupancy-bars i { flex: 1; background: var(--accent); border-radius: 2px; }
 .staff-bar { height: 10px; background: #ffffff14; border-radius: 12px; margin-top: 20px; }
@@ -173,7 +179,7 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
   .admin-metrics footer { left: 13px; right: 13px; }
   .admin-metrics strong { font-size: 28px; }
   .admin-metrics h2 { font-size: 14px; }
-  .ticket-ring { top: 85px; }
+  .ticket-ring { top: 54px; width: 25%; }
   .map-filters { position: static; transform: none; }
 }
 @media (max-width: 760px) {
@@ -184,20 +190,26 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
   .map-filters label { padding-inline: 12px; }
   .map-body { flex-direction: column; flex: none; }
   .glass-viewport { width: 100%; flex: none; height: clamp(340px,48vh,460px); }
-  .glass-viewport canvas,.glass-viewport .map-grid { height: calc(100% - 46px); }
-  .map-tools { top: auto; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; }
-  .map-hint { display: none; }
   .hotel-map .map-tag { padding: 4px 6px; font-size: 10px; }
   .room-panel { width: 100%; max-height: none; }
   .mini-plan { float: left; width: 36%; margin-right: 12px; height: 86px; }
   .room-buttons { clear: both; }
-  .admin-metrics { grid-template-columns: 1fr; }
-  .admin-metrics > * { height: 176px; padding-inline: 18px; }
-  .ticket-ring { top: 50px; }
+  .dashboard-overview .hotel-map:not(.expanded) .map-body { flex: 1; gap: 8px; padding-block: 6px 12px; }
+  .dashboard-overview .hotel-map:not(.expanded) .glass-viewport { height: auto; flex: 1; min-height: 0; }
+  .dashboard-overview .hotel-map:not(.expanded) .room-panel { max-height: 32%; padding: 12px; }
+  .dashboard-overview .property-panel > div { display: flex; margin-top: 6px; overflow: auto; }
+  .dashboard-overview .property-panel button { min-width: 160px; flex: 1; padding: 7px; }
+  .admin-metrics > * { height: 154px; padding: 12px; }
+  .admin-metrics h2 { gap: 5px; margin-bottom: 4px; }
+  .admin-metrics h2 svg:last-child, .admin-metrics footer svg { display: none; }
+  .admin-metrics footer { bottom: 10px; left: 12px; right: 12px; gap: 4px; }
+  .admin-metrics span,.admin-metrics footer { font-size: 11px; }
+  .occupancy-bars { margin-top: 6px; height: 14px; gap: 1px; }
+  .staff-bar { margin-top: 10px; }
+  .ticket-ring { top: 41px; width: 22%; }
 }
 @media (min-width: 761px) and (max-height: 810px) {
-  .admin-bar { height: 65px; }
-  .hotel-map:not(.map-page,.expanded) { height: max(475px, calc(100svh - 169px)); }
+  .portal-admin { --bar-height: 65px; }
   .hotel-map.map-page { height: max(440px, calc(100svh - 88px)); }
   .map-head { padding-block: 12px 4px; }
   .map-body { padding-block: 4px 12px; }
@@ -211,11 +223,8 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
   .admin-metrics strong { font-size: 29px; }
 }
 @media (min-width: 761px) and (max-height: 640px) {
-  .map-tools button { width: 31px; height: 31px; }
-  .admin-bar { height: 58px; }
-  .hotel-map:not(.map-page,.expanded) { height: max(420px, calc(100svh - 146px)); }
+  .portal-admin { --bar-height: 58px; }
   .hotel-map:not(.map-page,.expanded) .map-head h1 { font-size: 22px; }
-  .hotel-map:not(.map-page,.expanded) .map-hint { display: none; }
   .map-body { padding-block: 3px 8px; }
   .room-panel { padding: 10px 14px; }
   .mini-plan { height: 55px; margin: 5px 0; }
@@ -228,6 +237,14 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
 }
 @media (max-width: 600px) {
   .map-filters { flex-basis: 100%; justify-content: center; }
+  .admin-metrics { gap: 6px; }
+  .admin-metrics > * { height: 164px; padding: 10px 8px; }
+  .admin-metrics h2 { font-size: 12px; min-height: 32px; line-height: 1.25; }
+  .admin-metrics h2 svg, .admin-metrics .ticket-ring, .occupancy-bars, .staff-bar { display: none; }
+  .admin-metrics strong { display: block; font-size: 23px; margin: 0; }
+  .admin-metrics small { font-size: 14px; }
+  .admin-metrics footer { flex-direction: column; align-items: start; gap: 1px; padding-top: 5px; inset: auto 8px 9px; }
+  .admin-metrics footer span { display: block; }
 }
 
 /* Simple smoked glass for the Admin workspace. */
@@ -235,7 +252,7 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
   background: linear-gradient(180deg,#ffffff09,#0c181a5e);
   border-bottom-color: var(--line);
 }
-.portal-admin :is(.admin-bar nav, .admin-popover, .map-filters, .map-head > button, .map-tools,
+.portal-admin :is(.admin-bar nav, .admin-popover, .map-filters, .map-head > button,
   .room-panel, .admin-metrics > *, .glass-card, .panel-card, .staff-card, .metric-card, .segmented-toggle) {
   border: 1px solid var(--line-strong);
   background: linear-gradient(125deg,#293336cc,#171d1fbe);
@@ -257,7 +274,7 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
 .portal-admin .hotel-map .map-tag { background: #171d20ee; }
 @media (prefers-reduced-motion:no-preference) {
   .portal-admin :is(.admin-bar nav a, button, .btn-ghost-sm) { transition: background-color .16s, color .16s; }
-  .portal-admin :is(.map-tools, .room-buttons, .admin-bar, .row-actions) :is(button,a):active { transform: scale(.95); }
+  .portal-admin :is(.room-buttons, .admin-bar, .row-actions) :is(button,a):active { transform: scale(.95); }
 }
 .portal-admin .hotel-map .stacked .map-tag { font-size: 11px; padding: 4px 8px; gap: 4px; }
 .portal-admin .map-tag small { font-size: .85em; color: var(--text-2); }
@@ -282,14 +299,13 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
   .portal-admin .admin-metrics > *:hover {
     border-color: #ffffff42;
   }
-  .portal-admin .map-tools button:hover, .portal-admin .room-buttons button:hover { filter: brightness(1.13); }
+  .portal-admin .room-buttons button:hover { filter: brightness(1.13); }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .portal-admin .admin-metrics > *:hover { transform: translateY(-3px); }
 }
 @media (max-width: 480px) {
   .portal-admin .map-tag span { max-width: 55px; }
-  .portal-admin .map-tools button { width: min(33px,10vw); height: 33px; }
 }
 
 /* Live property navigation uses the dashboard's existing smoked glass. */
@@ -334,6 +350,36 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
   .portal-admin .property-filters label > svg:first-child { display:none; }
   .portal-admin .property-filters .property-back { margin-right:0; }
   .portal-admin .property-panel > div { max-height:230px; overflow:auto; }
+}
+
+/* Standalone building picker, before the floor and view filters appear. */
+.portal-admin .property-filters:has(> label:only-child) {
+  padding: 0;
+  width: fit-content;
+  flex: none;
+  margin: 0;
+}
+.portal-admin .property-filters > label:only-child {
+  min-height: 40px;
+  padding-inline: 16px;
+  gap: 8px;
+  cursor: pointer;
+}
+.portal-admin .property-filters > label:only-child select {
+  padding: 0 22px 0 0;
+  margin: 0 -22px 0 0;
+}
+@media (min-width: 761px) {
+  .portal-admin .property-filters:has(> label:only-child) {
+    position: absolute;
+    left: 60%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 760px) {
+  .portal-admin .property-filters:has(> label:only-child) {
+    margin: 8px 0 0 auto;
+  }
 }
 
 /* Keep dispatch and progress actions visible alongside the room and request. */
@@ -393,4 +439,188 @@ body:has(.hotel-map.expanded) { overflow: hidden; }
   .portal-admin .ticket-filters :is(input,select) { max-width: 100%; }
   .portal-admin .clean-list-item { align-items: flex-start; flex-direction: column; overflow-wrap: anywhere; }
   .portal-admin .clean-list-item textarea { max-width: 100%; }
+}
+
+/* Management pages share a single heading and content grid. */
+.admin-management {
+  width: 100%; max-width: 1500px; margin-inline: auto;
+  font-size: 14px; line-height: 1.5;
+  --panel-space: clamp(16px, 1.7vw, 26px);
+}
+.admin-management *, .admin-management *::before { box-sizing: border-box; }
+.admin-management .workspace-topbar { border: 0; padding-block: 26px 0; }
+.admin-management .workspace-title-row h1 { font-size: clamp(24px, 2vw, 30px); letter-spacing: -.04em; }
+.admin-management .workspace-actions:empty, .admin-management .page-header { display: none; }
+.admin-management .page-shell { padding: 0; min-height: 0; background: transparent; }
+.admin-management :is(.page-container,.rooms-container) { max-width: none; gap: 20px; }
+.admin-management :is(.page-container,.form-grid,.form-fields-row,.form-field,.room-card,.staff-card,.clean-list-item,.stay-card) > * {
+  min-width: 0; overflow-wrap: anywhere;
+}
+.admin-management :is(.panel-card,section.glass-card,.room-card) { padding: var(--panel-space); margin: 0; border-radius: 16px; }
+.admin-management :is(h2,h3) { font-size: 17px; font-weight: 680; line-height: 1.35; letter-spacing: -.025em; margin: 0; }
+.admin-management :is(.card-header-row,.login-header,.room-card-top,.room-card-actions,.inline-select,.room-status-label,.amenity-status-row) {
+  flex-wrap: wrap; gap: 10px; align-items: center;
+}
+.admin-management .card-header-row { margin-bottom: 16px; }
+.admin-management :is(.block-muted,.muted-text,.room-card-meta,.page-subtitle,.empty-state) { font-size: 13px; line-height: 1.55; color: var(--muted); }
+.admin-management .block-muted { margin-top: 3px; }
+.admin-management .ops-overdue, .admin-management .amenity-warning { color: #fda4af; }
+.admin-management a:not([class]) { color: var(--accent); font-weight: 600; }
+.admin-management a:hover { filter: brightness(1.16); }
+.admin-management :is(button,input,textarea,select,.btn-ghost-sm,.editor-link,.status-nav-link) {
+  font: inherit; font-size: 13px; max-width: 100%;
+}
+.admin-management :is(button,.btn-ghost-sm,.editor-link,.status-nav-link) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
+  padding: 8px 14px; border-radius: 9px; font-weight: 650; line-height: 1.3;
+}
+.admin-management .btn-ghost-sm { color: var(--text); }
+.admin-management :is(select,textarea,input:not([type="checkbox"],[type="radio"])) {
+  min-width: 0; min-height: 38px; padding: 8px 11px; border-radius: 9px;
+  border: 1px solid var(--line-strong); background: #0e1415; color: var(--text);
+}
+.admin-management .form-grid { gap: 18px; }
+.admin-management .form-fields-row { grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 16px; align-items: end; }
+.admin-management .form-field, .admin-management .row-actions label { display: grid; gap: 7px; color: var(--text-2); font-size: 13px; }
+.admin-management .form-field :is(input,select) { width: 100%; }
+.admin-management .perm-check { color: var(--text-2); }
+.admin-management input[type="checkbox"] { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); }
+.admin-management .table-wrap { max-width: 100%; }
+.admin-management .panel-card.catalog-table,.admin-management .ticket-table { padding: 0; }
+.admin-management .data-table { font-size: 13px; font-variant-numeric: tabular-nums; }
+.admin-management .data-table th { font-weight: 600; background: #0002; white-space: nowrap; }
+.admin-management .data-table tbody tr:last-child td { border-bottom: 0; }
+.admin-management .data-table :is(.pill,.sev-pill) { display: inline-block; text-transform: capitalize; white-space: nowrap; }
+.admin-management .data-table :is(select,button) { min-height: 34px; padding: 6px 10px; }
+.admin-management .table-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-management .catalog-table .table-actions { justify-content: flex-end; }
+.admin-management .catalog-table td:nth-child(2) { font-weight: 650; }
+@media (min-width: 1021px) {
+  .admin-management .data-table :is(th,td) { padding: 15px clamp(9px,1vw,18px); border-color: var(--line); }
+  .admin-management .data-table th:last-child { text-align: right; }
+  .admin-management .data-table tbody tr:hover { background: #ffffff04; }
+  .admin-management .ticket-table td { overflow-wrap: anywhere; }
+  .admin-management .ticket-table td:first-child { min-width: 158px; }
+  .admin-management .ticket-table td:last-child { width: 1%; }
+  .admin-management .ticket-table .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
+}
+
+/* Search fields and quick filters occupy separate rows. */
+.admin-management .ticket-filters { gap: 14px 22px; padding: 16px 20px; }
+.admin-management .ticket-search { flex: 1 0 100%; display: grid; grid-template-columns: 1.6fr repeat(5,1fr); gap: 10px; min-width: 0; }
+.admin-management .ticket-search > * { width: 100%; }
+.admin-management .ticket-filters label { color: var(--text-2); gap: 8px; font-size: 13px; }
+.admin-management .ticket-filters .btn-ghost-sm { margin-left: auto; }
+.admin-management .kanban-col-head h3 { font-size: 15px; }
+.admin-management button.kanban-card { display: grid; justify-content: stretch; padding: 14px; line-height: 1.5; }
+.admin-management .kanban-card small { font-weight: 450; }
+.admin-management .ops-ticket-details > div { display: block; border: 0; padding: 12px; }
+.admin-management .ops-ticket-dialog label { display: grid; gap: 6px; }
+
+/* Directory, stays and rooms. */
+.admin-management .staff-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,275px),1fr)); gap: 16px; }
+.admin-management .staff-card { background: #0b10114d; box-shadow: none; padding: 18px; gap: 6px; backdrop-filter: none; }
+.admin-management .staff-card .card-header-row { margin: 0; align-items: baseline; }
+.admin-management .role-chip { color: var(--accent); background: var(--accent-bg); font-weight: 550; }
+.admin-management .staff-metrics { margin-top: auto; padding: 12px 0; color: var(--muted); border-bottom: 1px solid var(--line); }
+.admin-management .staff-metrics strong { margin-left: 5px; color: var(--text); }
+.admin-management .inline-select { margin-top: 6px; }
+.admin-management .clean-list-item { padding: 16px; gap: 16px; }
+.admin-management .clean-list-item p { margin: 6px 0 0; }
+.admin-management .clean-list-item .row-actions { justify-content: end; }
+.admin-management .guest-checkin { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; }
+.admin-management .guest-checkin :is(h2,.access-code-callout) { grid-column: 1/-1; }
+.admin-management .guest-checkin button { min-height: 38px; }
+.admin-management .tasks-grid { display: block; margin-top: 12px; }
+.admin-management .stay-card { background: transparent; border: none; border-radius: 0; padding: 16px 0; }
+.admin-management .stay-card + .stay-card { border-top: 1px solid var(--line); }
+.admin-management .stay-card-right { gap: 14px; }
+.admin-management .stay-card-right form { display: grid; gap: 12px; }
+.admin-management .rooms-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,330px),1fr)); align-items: start; gap: 18px; }
+.admin-management .room-card { gap: 16px; }
+.admin-management .room-status-label { position: relative; }
+.admin-management .room-status-label svg { position: absolute; left: 10px; pointer-events: none; }
+.admin-management .room-status-label select { padding-left: 32px; }
+.admin-management .room-card-stats { border: 0; padding-bottom: 0; }
+.admin-management .room-card-stats dd { margin: 0; }
+.admin-management .room-card-actions { border-top: 1px solid var(--line); padding-top: 14px; }
+.admin-management summary { cursor: pointer; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.admin-management summary::marker { color: var(--accent); }
+.admin-management details[open] > summary { margin-bottom: 12px; }
+.admin-management .amenity-warning { margin-left: 10px; font-size: 12px; }
+.admin-management .amenity-status-row { text-transform: capitalize; }
+
+/* Dining */
+.admin-management .menu-hours { display: block; }
+.admin-management .menu-hours .perm-check { margin-top: 14px; }
+.admin-management .menu-hours > .form-field { margin-top: 12px; }
+.admin-management .form-grid .filter-bar { margin: 0; }
+.admin-management .kitchen-dishes-box { padding-top: 18px; gap: 16px; }
+.admin-management .kitchen-dish-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 18px; padding: 14px; }
+.admin-management .kitchen-dish-row > * { min-width: 0; overflow-wrap: anywhere; }
+.admin-management .kitchen-dish-row .form-fields-row { grid-template-columns: auto minmax(0,1fr); align-items: center; }
+.admin-management .ops-kitchen-table table { min-width: 1050px; }
+.admin-management .ops-order-timeline { min-width: 7rem; }
+
+/* Keep native selection and keyboard handling, including on older browsers. */
+.portal-admin select { color-scheme: dark; cursor: pointer; accent-color: var(--accent); }
+.portal-admin select:disabled { cursor: not-allowed; }
+.portal-admin select option { background: var(--surface); color: var(--text-2); }
+.portal-admin select option:checked { background: #204339; color: var(--accent); }
+.portal-admin .admin-management select:enabled:hover { border-color: #60efc180; }
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .portal-admin select, .portal-admin select::picker(select) { appearance: base-select; }
+  .portal-admin .hotel-map label:not(.form-field) select { appearance: base-select; }
+  .portal-admin .hotel-map label:not(.form-field) select::picker-icon { display: none; }
+  .portal-admin .admin-management select {
+    align-items: center; gap: 8px; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .portal-admin .admin-management select:open {
+    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg);
+  }
+  .portal-admin select::picker-icon {
+    content: ""; width: 6px; height: 6px; flex: none; margin: -3px 4px 0 auto;
+    border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  }
+  .portal-admin select:open::picker-icon { border-color: var(--accent); transform: translateY(3px) rotate(225deg); }
+  .portal-admin select::picker(select) {
+    box-sizing: border-box; width: max-content; min-width: max(155px, anchor-size(width));
+    max-width: calc(100vw - 24px); max-height: min(340px, 48dvh); overflow: auto;
+    margin-block: 6px; padding: 5px; border-radius: 13px; border: 1px solid var(--line-strong);
+    color: var(--text); background: var(--surface); box-shadow: 0 12px 32px #0008;
+    scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent;
+  }
+  .portal-admin select option {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px;
+    font: 500 13px/1.4 "Manrope Variable", system-ui, sans-serif;
+    white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+  }
+  .portal-admin select option:enabled:is(:hover,:focus-visible) {
+    background: var(--surface-3); color: var(--text); outline-offset: -2px;
+  }
+  .portal-admin select option:checked { font-weight: 650; }
+  .portal-admin select option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
+  .portal-admin select option:disabled { color: var(--muted); opacity: .6; cursor: not-allowed; }
+}
+
+@media (max-width: 1020px) {
+  .admin-management .ticket-search { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .admin-management .kitchen-dish-row { grid-template-columns: 1fr; justify-items: start; }
+  .admin-management .kitchen-dish-row .form-fields-row { width: 100%; }
+  .admin-management .catalog-table :is(table,tbody) { display: block; }
+  .admin-management .catalog-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-management .catalog-table tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 18px; gap: 14px; }
+  .admin-management .catalog-table tr + tr { border-top: 1px solid var(--line-strong); }
+  .admin-management .catalog-table td { border: 0; padding: 0; overflow-wrap: anywhere; }
+  .admin-management .catalog-table td:last-child { grid-column: 1/-1; }
+  .admin-management .catalog-table td:not(:last-child)::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 500; }
+}
+@media (max-width: 720px) {
+  .admin-management .guest-checkin { grid-template-columns: 1fr; }
+  .admin-management .stay-card { flex-direction: column; align-items: flex-start; }
+  .admin-management .ticket-filters { display: flex; gap: 12px; padding: 14px; }
+  .admin-management .ticket-search,.admin-management .catalog-table tr { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admin-management .ticket-filters .btn-ghost-sm { margin: 0; }
+  .admin-management .workspace-topbar { padding-top: 18px; }
+  .admin-management .workspace-content { padding-top: 16px; }
 }

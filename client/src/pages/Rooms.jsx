@@ -121,8 +121,7 @@ export default function Rooms() {
   return (
     <PortalLayout
       panel="admin"
-      title="Room Management"
-      subtitle="Update operational room statuses, housekeeping states, and amenity working conditions"
+      title="Rooms"
       reconnecting={isReconnecting}
       actions={
         canBuildStructure && (
@@ -161,89 +160,89 @@ export default function Rooms() {
               const area = computeAreaSqMeters(pts);
               const statusMeta = getRoomStatusMeta(room.status);
 
+              const amenities = Array.isArray(room.amenities) ? room.amenities : [];
+              const faults = amenities.filter(item => item.status && item.status !== "working").length;
+
               return (
                 <article key={room._id} className="room-card">
                   <div className="room-card-top">
                     <div>
                       <h2 className="room-card-title">{room.name}</h2>
                       <span className="room-card-meta">
-                        {prefix(room)}Floor {room.floor} · {pts.length} pts ·{" "}
-                        {wallList.length || derivedWalls.length} walls
+                        {prefix(room)}Floor {room.floor}
                       </span>
                     </div>
-                    <span
-                      className="room-status-badge"
-                      style={{
-                        borderColor: statusMeta.color,
-                        color: statusMeta.color,
-                      }}
-                    >
-                      <statusMeta.Icon size={14} aria-hidden="true" /> {statusMeta.label}
-                    </span>
+                    <div className="room-status-control">
+                      <label className="room-status-label">
+                        <statusMeta.Icon size={16} color={statusMeta.color} aria-hidden="true" />
+                        <select
+                          aria-label={room.name + " status"}
+                          value={room.status || "ready"}
+                          disabled={updatingStatusId === room._id}
+                          onChange={(e) =>
+                            handleStatusChange(room._id, e.target.value)
+                          }
+                          title={
+                            canUpdateStatus
+                              ? "Update room status"
+                              : "Staff sign-in required to update status"
+                          }
+                        >
+                          {ROOM_STATUS_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
                   </div>
 
-                  <dl className="room-card-stats">
-                    <div>
-                      <dt>Area</dt>
-                      <dd>{formatArea(area, "m")}</dd>
-                    </div>
-                    <div>
-                      <dt>Perimeter</dt>
-                      <dd>{formatLength(perimeter, "m")}</dd>
-                    </div>
-                    <div>
-                      <dt>Wall Height</dt>
-                      <dd>{room.wallHeight ?? 3} m</dd>
-                    </div>
-                  </dl>
+                  <details className="room-measurements">
+                    <summary>Dimensions</summary>
+                    <small className="block-muted">{pts.length} points &middot; {wallList.length || derivedWalls.length} walls</small>
+                    <dl className="room-card-stats">
+                      <div>
+                        <dt>Area</dt>
+                        <dd>{formatArea(area, "m")}</dd>
+                      </div>
+                      <div>
+                        <dt>Perimeter</dt>
+                        <dd>{formatLength(perimeter, "m")}</dd>
+                      </div>
+                      <div>
+                        <dt>Wall Height</dt>
+                        <dd>{room.wallHeight ?? 3} m</dd>
+                      </div>
+                    </dl>
+                  </details>
 
-                  <div className="room-status-control">
-                    <label className="room-status-label">
-                      <span>Room status</span>
-                      <select
-                        value={room.status || "ready"}
-                        disabled={updatingStatusId === room._id}
-                        onChange={(e) =>
-                          handleStatusChange(room._id, e.target.value)
-                        }
-                        title={
-                          canUpdateStatus
-                            ? "Update room status"
-                            : "Staff sign-in required to update status"
-                        }
-                      >
-                        {ROOM_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
+                  {amenities.length > 0 ? (
+                    <details>
+                      <summary>Amenities ({amenities.length})
+                        {faults > 0 && <span className="amenity-warning">{faults} {faults === 1 ? "needs" : "need"} attention</span>}
+                      </summary>
+                      <div className="amenity-status-list">
+                        {amenities.map((am, idx) => (
+                          <div key={`${am.type}-${idx}`} className="amenity-status-row">
+                            <span>{am.type}</span>
+                            <select
+                              aria-label={am.type + " condition"}
+                              value={am.status || "working"}
+                              disabled={!canUpdateStatus}
+                              onChange={(e) =>
+                                handleAmenityCondition(room._id, idx, e.target.value)
+                              }
+                            >
+                              <option value="working">Working</option>
+                              <option value="needs_attention">Needs Attention</option>
+                              <option value="not_working">Not Working</option>
+                            </select>
+                          </div>
                         ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  <div className="room-card-meta" style={{ marginBottom: "8px" }}>
-                    Amenities ({Array.isArray(room.amenities) ? room.amenities.length : 0}):
-                  </div>
-                  {Array.isArray(room.amenities) && room.amenities.length > 0 && (
-                    <div className="amenity-status-list">
-                      {room.amenities.map((am, idx) => (
-                        <div key={`${am.type}-${idx}`} className="amenity-status-row">
-                          <span>{am.type}</span>
-                          <select
-                            value={am.status || "working"}
-                            disabled={!canUpdateStatus}
-                            onChange={(e) =>
-                              handleAmenityCondition(room._id, idx, e.target.value)
-                            }
-                          >
-                            <option value="working">Working</option>
-                            <option value="needs_attention">Needs Attention</option>
-                            <option value="not_working">Not Working</option>
-                          </select>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                      </div>
+                    </details>
+                  ) : <small className="block-muted">No amenities</small>}
 
                   <div className="room-card-actions">
                     <div className="room-card-links">

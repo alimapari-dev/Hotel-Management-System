@@ -116,7 +116,7 @@ createRoot(document.getElementById("root")).render(
             path="/admin/guests"
             element={
               <ProtectedRoute allowedRoles={["admin", "frontdesk"]}>
-                <InPortal panel="admin" title="Guest Management" subtitle="Check-in, room allotment, access codes, and check-out">
+                <InPortal panel="admin" title="Guests">
                   <FrontDesk />
                 </InPortal>
               </ProtectedRoute>
@@ -134,7 +134,7 @@ createRoot(document.getElementById("root")).render(
             path="/admin/dining"
             element={
               <ProtectedRoute allowedRoles={["admin", "chef"]}>
-                <InPortal panel="admin" title="Dining Management" subtitle="Buffet menus, dietary classifications, and live order queue">
+                <InPortal panel="admin" title="Dining">
                   <Kitchen />
                 </InPortal>
               </ProtectedRoute>
@@ -144,7 +144,7 @@ createRoot(document.getElementById("root")).render(
             path="/admin/catalog"
             element={
               <ProtectedRoute allowedRoles={["admin"]}>
-                <InPortal panel="admin" title="Issue Catalog" subtitle="Predefined issue topics, teams, severities, and SLA limits">
+                <InPortal panel="admin" title="Issue catalog">
                   <IssueCatalogAdmin />
                 </InPortal>
               </ProtectedRoute>

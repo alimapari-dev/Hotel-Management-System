@@ -63,7 +63,7 @@ export function arrangeRooms(rooms, gap = 0.15, columns = Math.ceil(Math.sqrt(ro
   });
 }
 
-export function floorLayout(rooms, spaced = false) {
+export function floorLayout(rooms, spaced = false, wide = false) {
   // Spread centres only. Allow for existing spaces on a mapped floor so a
   // built-in aisle isn't widened a second time in the presentation view.
   let placed = rooms;
@@ -87,7 +87,7 @@ export function floorLayout(rooms, spaced = false) {
     });
     schematic = hasOverlap(placed);
   }
-  if (schematic) placed = arrangeRooms(rooms, spaced ? 2.75 : .15, spaced && rooms.length===4 ? 2 : undefined);
+  if (schematic) placed = arrangeRooms(rooms, spaced ? 2.75 : .15, spaced && rooms.length===4 ? (wide ? 4 : 2) : undefined);
   return { schematic, rooms: placed, box: bounds(placed.flatMap(r => r.points)) };
 }
 
@@ -95,9 +95,9 @@ export const wallHeight = room => room.displayHeight ?? (room.kind === "corridor
 
 // Keep a flat overview for the mini plan and 2D. In 3D align the centres of
 // each storey and give every surface on it the same world-space elevation.
-export function hotelLayout(rooms, floors, floor, spaced, plan) {
+export function hotelLayout(rooms, floors, floor, spaced, plan, wide = false) {
   const levels = (floor === "all" ? floors : [floor]).map(f =>
-    floorLayout(rooms.filter(room => room.floor === f), spaced && !plan));
+    floorLayout(rooms.filter(room => room.floor === f), spaced && !plan, wide && floor !== "all"));
   const stacked = !plan && levels.length > 1;
   const rise = Math.max(...levels.map(level => level.box.height)) * .73 + 1.05 +
     Math.max(...rooms.map(wallHeight));

@@ -99,6 +99,7 @@ export default function Dashboard() {
   const total = resolved + (data?.totalOpenIssues || 0);
 
   return <PortalLayout panel="admin">
+    <div className="dashboard-overview">
     <Room3D adminView onSummaryChange={queueRefresh}/>
     {loading && <p role="status">Loading operations data…</p>}
     {error && <div role="alert" className="editor-error-banner">{error} <button type="button" onClick={load}>Retry</button></div>}
@@ -136,6 +137,7 @@ export default function Dashboard() {
         </footer>
       </article>
     </section>}
+    </div>
     <div className="ops-dashboard">
       {isAdmin && data?.simulationEnabled && (
         <button type="button" className="btn-ghost-sm" onClick={changeSimulation} disabled={toggle}>

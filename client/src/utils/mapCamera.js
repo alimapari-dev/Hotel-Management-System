@@ -18,9 +18,10 @@ export function projectView(layout, width, height, camera, plan) {
   const cw = Math.abs(Math.cos(home.yaw)), sw = Math.abs(Math.sin(home.yaw));
   const w = box.width*cw + box.height*sw;
   const h = (box.width*sw + box.height*cw)*Math.sin(home.pitch) + (top+.24)*Math.cos(home.pitch);
-  const small = width < 520;
-  const scale = camera.zoom * Math.min((small ? width*.94 : width-86)/Math.max(.1,w),
-    Math.max(1,height-(layout.overview ? 30 : 34))/Math.max(.1,h));
+  // Keep a narrow edge for the glass rim and room labels.
+  const inset = clamp(Math.min(width,height)*.025, 6, 12);
+  const scale = camera.zoom * Math.min(Math.max(1,width-2*inset)/Math.max(.1,w),
+    Math.max(1,height-2*inset)/Math.max(.1,h));
   const c = Math.cos(camera.yaw), s = Math.sin(camera.yaw);
   const tilt = Math.sin(camera.pitch), lift = Math.cos(camera.pitch);
   const ox = box.x+box.width/2, oy = box.y+box.height/2;

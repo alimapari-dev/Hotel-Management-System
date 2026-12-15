@@ -261,23 +261,25 @@ export default function AdminTickets({ portal = "admin" }) {
   const move = (ticket, status, extra = {}) => mutate(ticket, "/status", { expectedStatus: ticket.status, status, ...extra },
     status === "open" ? "Ticket reopened." : status === "assigned" ? "Ticket assigned to you." : "Ticket progress updated.");
 
-  return <PortalLayout panel={portal} title="Ticket Management"
-    subtitle={canDispatch ? "Review service requests, assign staff, and monitor SLA deadlines" : "Claim requests for your team and update your work"}
+  return <PortalLayout panel={portal} title={portal === "admin" ? "Tickets" : "Ticket Management"}
+    subtitle={portal === "admin" ? null : canDispatch ? "Review service requests, assign staff, and monitor SLA deadlines" : "Claim requests for your team and update your work"}
     reconnecting={isReconnecting} actions={<div className="segmented-toggle">
       <button type="button" aria-pressed={viewMode === "table"} onClick={() => setViewMode("table")}>Table</button>
       <button type="button" aria-pressed={viewMode === "kanban"} onClick={() => setViewMode("kanban")}>Board</button>
     </div>}>
     <div className="filter-bar glass-card ticket-filters">
-      <input aria-label="Filter by location" placeholder="Room or public facility" value={params.get("location") || ""}
-        onChange={(event) => setFilter("location", event.target.value)} />
-      {[
-        ["floor", "All floors", floors], ["category", "All categories", categories],
-        ["priority", "All priorities", priorities], ["team", "All teams", teams], ["status", "All statuses", Object.keys(ticketLabels)],
-      ].map(([field, label, options]) => <select key={field} aria-label={label} value={params.get(field) || ""}
-        onChange={(event) => setFilter(field, event.target.value)}>
-        <option value="">{label}</option>
-        {options.map((option) => <option key={option} value={option}>{field === "floor" ? "Floor " + option : field === "status" ? ticketLabels[option] : option}</option>)}
-      </select>)}
+      <div className="ticket-search" style={portal !== "admin" ? { display: "contents" } : undefined}>
+        <input aria-label="Filter by location" placeholder="Room or public facility" value={params.get("location") || ""}
+          onChange={(event) => setFilter("location", event.target.value)} />
+        {[
+          ["floor", "All floors", floors], ["category", "All categories", categories],
+          ["priority", "All priorities", priorities], ["team", "All teams", teams], ["status", "All statuses", Object.keys(ticketLabels)],
+        ].map(([field, label, options]) => <select key={field} aria-label={label} value={params.get(field) || ""}
+          onChange={(event) => setFilter(field, event.target.value)}>
+          <option value="">{label}</option>
+          {options.map((option) => <option key={option} value={option}>{field === "floor" ? "Floor " + option : field === "status" ? ticketLabels[option] : option}</option>)}
+        </select>)}
+      </div>
       <label><input type="checkbox" checked={params.has("active")} onChange={(event) => setFilter("active", event.target.checked ? "true" : "")} /> Unresolved</label>
       <label><input type="checkbox" checked={params.has("overdue")} onChange={(event) => setFilter("overdue", event.target.checked ? "true" : "")} /> Overdue</label>
       <label><input type="checkbox" checked={params.has("unassigned")} onChange={(event) => setFilter("unassigned", event.target.checked ? "true" : "")} /> Unassigned</label>
@@ -289,25 +291,25 @@ export default function AdminTickets({ portal = "admin" }) {
     {!loading && !error && !filtered.length && <p className="empty-state">No tickets match these filters.</p>}
     {filtered.length > 0 && (viewMode === "table" ? (
       <div className="glass-card table-wrap ticket-table"><table className="data-table">
-        <thead><tr><th>Ticket</th><th>Location</th><th>Issue</th><th>Priority</th><th>Team and staff</th><th>Status</th><th>Elapsed and SLA</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Ticket</th><th>Location</th><th>Issue</th><th>Priority</th><th>Assignment</th><th>Status</th><th>Time & SLA</th><th>Actions</th></tr></thead>
         <tbody>{filtered.map((ticket) => {
           const action = ticketAction(ticket, user, isAdmin);
           const priority = ticket.priority || ticket.severity;
           return <tr key={ticket._id}>
-            <td data-label="Ticket"><strong>{referenceOf(ticket)}</strong><small className="block-muted">{new Date(ticket.createdAt).toLocaleString()}</small></td>
+            <td data-label="Ticket"><strong>{referenceOf(ticket)}</strong><small className="block-muted">{new Date(ticket.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small></td>
             <td data-label="Location">{nameOf(ticket)}<small className="block-muted">{floorOf(ticket) != null && "Floor " + floorOf(ticket)}</small></td>
             <td data-label="Issue">{ticket.issue}<small className="block-muted">{ticket.category}</small></td>
             <td data-label="Priority">{isAdmin && ticket.status !== "resolved" ? <select aria-label={"Priority for " + referenceOf(ticket)} disabled={Boolean(busy)} value={priority}
               onChange={(event) => patch(ticket, { priority: event.target.value }, "Priority updated.")}>
               {priorities.map((value) => <option value={value} key={value}>{value}</option>)}
             </select> : <span className={"pill pill-" + priority}>{priority}</span>}</td>
-            <td data-label="Team and staff"><small className="block-muted">{ticket.assignedTeam}</small>
+            <td data-label="Assignment"><small className="block-muted">{ticket.assignedTeam}</small>
               {staff && ticket.status !== "resolved" ?
                 <Assignment ticket={ticket} staff={staff} busy={Boolean(busy)} change={(payload) => patch(ticket, payload, "Staff assignment updated.")} /> :
                 ticket.assignedTo?.name || ticket.assignedToName || "Unassigned"}
             </td>
             <td data-label="Status"><span className={"pill pill-" + ticket.status}>{ticketLabels[ticket.status]}</span></td>
-            <td data-label="Elapsed and SLA">{formatDuration(elapsedFor(ticket, now))}<small className={ticket.status !== "resolved" && now >= Date.parse(ticket.slaDueAt) ? "block-muted ops-overdue" : "block-muted"}>
+            <td data-label="Time & SLA">{formatDuration(elapsedFor(ticket, now))}<small className={ticket.status !== "resolved" && now >= Date.parse(ticket.slaDueAt) ? "block-muted ops-overdue" : "block-muted"}>
               {slaText(ticket, now)}
             </small></td>
             <td><div className="row-actions">

@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  Box, Building2, ChevronDown, ChevronLeft, ChevronRight, Focus, Hand, Layers, Maximize2, Minimize2,
-  Minus, MousePointer2, Plus, RotateCw, Scan, Tag, Ticket, UnfoldHorizontal, ZoomIn,
+  Box, Building2, ChevronDown, ChevronLeft, ChevronRight, Layers, Maximize2, Minimize2,
+  Scan, Ticket, ZoomIn,
 } from "lucide-react";
 import { useAuth } from "../utils/auth.jsx";
 import { groupBuildings, propertyAlerts, propertyLayout } from "../utils/propertyLayout.js";
@@ -17,28 +17,25 @@ function IconButton({ icon: Icon, label, ...props }) {
   return <button type="button" title={label} aria-label={label} {...props}><Icon size={18}/></button>;
 }
 
-const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts, plan, floor, spaced, setSpaced }) {
+const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts, plan, floor, onWideChange }) {
   const canvas=useRef(null);
   const controls=useRef(null);
   const tags=useRef(new Map());
   const [fallback,setFallback]=useState(false);
-  const [showLabels,setShowLabels]=useState(true);
-  const [pan,setPan]=useState(false);
   const previousFloor=useRef(floor);
   const action=useRef(select);
   useLayoutEffect(()=>{ action.current=select; },[select]);
   useLayoutEffect(()=>{
-    const controller=mapMotion(canvas.current,tags.current,plan,fallback,()=>setFallback(true),id=>action.current(id));
+    const controller=mapMotion(canvas.current,tags.current,plan,fallback,()=>setFallback(true),id=>action.current(id),onWideChange);
     controls.current=controller;
     return ()=>controller?.dispose();
-  },[plan,fallback]);
+  },[plan,fallback,onWideChange]);
   useLayoutEffect(()=>{
     const controller=controls.current;
     controller?.update(layout,activeId,alerts);
-    controller?.pan(pan);
     if(previousFloor.current!==floor) controller?.reset(true);
     previousFloor.current=floor;
-  },[layout,activeId,alerts,showLabels,pan,fallback,plan,select,floor]);
+  },[layout,activeId,alerts,fallback,plan,select,floor]);
   return <div className={layout.stacked ? "glass-viewport stacked" : "glass-viewport"}>
     <div className="map-grid" aria-hidden="true"><div/></div>
     <canvas key={plan?"plan":fallback?"canvas":"gpu"} ref={canvas} tabIndex={0}
@@ -48,7 +45,6 @@ const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts
       <div key={room._id} className="property-pulse" data-block={room._id} aria-hidden="true"/>)}
     {layout.rooms.map(room=>{
       const count=alerts.get(room._id)?.length || 0;
-      if(!showLabels && !count) return null;
       const status=getRoomStatusMeta(room.status);
       return <button key={room._id} className={"map-tag" + (count ? " has-ticket" : "")} data-room={room._id} aria-pressed={room._id===activeId}
         ref={el=>{ if(el) tags.current.set(room._id,el); else tags.current.delete(room._id); }}
@@ -57,17 +53,6 @@ const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts
         <span>{room.name}</span>{count>0 && <b>{count}</b>}
       </button>;
     })}
-    <div className="map-tools">
-      <IconButton label="Zoom in" icon={Plus} onClick={()=>controls.current.zoom(1.22)}/>
-      <IconButton label="Zoom out" icon={Minus} onClick={()=>controls.current.zoom(1/1.22)}/>
-      <IconButton label="Reset view" icon={Focus} onClick={()=>controls.current.reset()}/>
-      {!plan && <IconButton label="Pan instead of orbit" icon={Hand} aria-pressed={pan} onClick={()=>setPan(!pan)}/>}
-      {!plan && <IconButton label="Rotate 45°" icon={RotateCw} onClick={()=>controls.current.rotate(Math.PI/4)}/>}
-      {!plan && !layout.overview && layout.rooms.length>1 && <IconButton label="Space rooms apart" icon={UnfoldHorizontal}
-        aria-pressed={spaced} onClick={()=>setSpaced(!spaced)}/>}
-      <IconButton label="Map labels" icon={Tag} aria-pressed={showLabels} onClick={()=>setShowLabels(!showLabels)}/>
-    </div>
-    <small className="map-hint"><MousePointer2 size={13}/> {plan || pan ? "Drag to pan" : "Drag to orbit · Shift + drag to pan"} · Click then scroll to zoom</small>
   </div>;
 });
 
@@ -117,7 +102,7 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
   const linkedRoom = rooms.find(r => r._id === params.get("roomId"));
 
   const [plan, setPlan] = useState(false);
-  const [spaced, setSpaced] = useState(true);
+  const [wide, setWide] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [details, setDetails] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -136,7 +121,7 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
     requested != null && floors.includes(Number(requested)) ? Number(requested) : null;
   const overview = floor === null;
   const layout = useMemo(() => overview ? propertyLayout(groups,building)
-    : hotelLayout(building.rooms,floors,floor,spaced,plan),[groups,building,overview,floors,floor,spaced,plan]);
+    : hotelLayout(building.rooms,floors,floor,true,plan,wide),[groups,building,overview,floors,floor,plan,wide]);
   const markers = useMemo(() => propertyAlerts(layout,alerts),[layout,alerts]);
   const list = layout?.rooms || [];
   const room = overview ? null : list.find(r => r._id === (linkedRoom?._id || activeId))
@@ -194,7 +179,7 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
           : floor==="all" ? plural(floors.length,"floor") : "Floor "+floor}
           {total > 0 && <strong className="map-alert-total"> · {plural(total,"open ticket")}</strong>}
           {closeUp ? <span> · Room close-up</span> : !overview && (layout.schematic ? <span title="Rooms are arranged for visibility without changing their coordinates."> · Schematic layout</span>
-            : spaced && !plan && list.length > 1 && <span title="Switch off room spacing to see the saved layout."> · Spaced view</span>)}</p>
+            : !plan && list.length > 1 && <span title="Rooms are spaced for visibility."> · Spaced view</span>)}</p>
       </div>
       <div className="map-filters property-filters">
         {building && <button type="button" className="property-back" aria-label={overview ? "Back to buildings" : "Back to floors"}
@@ -220,7 +205,7 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
     <div className="map-body">
       {layout ? <MapViewport layout={scene} alerts={markers} activeId={room?._id} select={inspect}
         plan={!overview && plan} floor={closeUp ? "detail:"+room._id : floor ?? layout.overview}
-        spaced={spaced} setSpaced={setSpaced}/> : <div className="property-empty">
+        onWideChange={setWide}/> : <div className="property-empty">
           <Building2 size={34}/>No floors mapped in this building yet.
           <button onClick={()=>navigateMap(null)}>Back to buildings</button>
         </div>}

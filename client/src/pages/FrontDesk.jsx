@@ -194,11 +194,11 @@ export default function FrontDesk() {
           </div>
         )}
 
-        <form className="panel-card form-grid" onSubmit={handleCheckIn}>
-          <h2>Check In Guest</h2>
+        <form className="panel-card form-grid guest-checkin" onSubmit={handleCheckIn}>
+          <h2>Check in</h2>
           <div className="form-fields-row">
             <label className="form-field">
-              <span>Guest Name</span>
+              <span>Guest name</span>
               <input
                 type="text"
                 required
@@ -229,7 +229,7 @@ export default function FrontDesk() {
               className="status-nav-link"
               disabled={!canManageStays || submitting || !selectedRoomId}
             >
-              {submitting ? "Checking in…" : "Check In"}
+              {submitting ? "Checking in…" : "Check in"}
             </button>
           </div>
 
@@ -246,7 +246,7 @@ export default function FrontDesk() {
           <p className="rooms-empty">Loading stays…</p>
         ) : (
           <div className="panel-card">
-            <h2>Active Stays ({activeStays.length})</h2>
+            <h2>Active stays ({activeStays.length})</h2>
             {activeStays.length === 0 ? (
               <p className="page-subtitle">No guests currently checked in.</p>
             ) : (
@@ -257,7 +257,7 @@ export default function FrontDesk() {
                       <h3 className="room-card-title">{stay.guestName}</h3>
                       <div className="room-card-meta">
                         {prefix(rooms.find(r => r._id === stay.room?._id))}{stay.room?.name || "Room"} · Checked in{" "}
-                        {new Date(stay.checkIn).toLocaleTimeString()}
+                        {new Date(stay.checkIn).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
                       </div>
                     </div>
                     <div className="stay-card-right">
@@ -272,7 +272,7 @@ export default function FrontDesk() {
                         disabled={!canManageStays || checkingOutId === stay._id}
                         onClick={() => handleCheckOut(stay._id)}
                       >
-                        {checkingOutId === stay._id ? "Checking out…" : "Check Out"}
+                        {checkingOutId === stay._id ? "Checking out…" : "Check out"}
                       </button>
                     </div>
                   </article>

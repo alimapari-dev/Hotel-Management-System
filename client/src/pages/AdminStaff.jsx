@@ -8,6 +8,8 @@ import { ticketAction } from "../utils/ticketWorkflow.js";
 import { ticketLabels } from "../components/guest/serviceAdapter.js";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
+const departmentLabel = value => ({ it: "IT", frontdesk: "Front desk", all: "All departments" })[value] || (value && value.charAt(0).toUpperCase() + value.slice(1));
+
 const DEPARTMENTS = [
   "all",
   "housekeeping",
@@ -93,21 +95,22 @@ export default function AdminStaff({ portal = "admin" }) {
   return (
     <PortalLayout
       panel={portal}
-      title="Staff Management & Team Tasks"
-      subtitle="Workforce directory, workload balance, and live team assignments"
+      title={portal === "admin" ? "Staff" : "Staff Management & Team Tasks"}
+      subtitle={portal !== "admin" && "Workforce directory, workload balance, and live team assignments"}
       reconnecting={isReconnecting}
     >
       {isAdmin && (
         <section className="glass-card" style={{ marginBottom: "20px" }}>
           <div className="card-header-row">
-            <h3>Staff Directory</h3>
+            <h3>Directory</h3>
             <select
+              aria-label="Department"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
             >
               {DEPARTMENTS.map((d) => (
                 <option key={d} value={d}>
-                  {d === "all" ? "All Departments" : d.toUpperCase()}
+                  {departmentLabel(d)}
                 </option>
               ))}
             </select>
@@ -118,7 +121,7 @@ export default function AdminStaff({ portal = "admin" }) {
               <div key={member._id} className="staff-card">
                 <div className="card-header-row">
                   <strong>{member.name}</strong>
-                  <span className="role-chip">{member.department}</span>
+                  <span className="role-chip">{departmentLabel(member.department)}</span>
                 </div>
                 <small className="muted-text">{member.email}</small>
                 <div className="staff-metrics">
@@ -144,7 +147,7 @@ export default function AdminStaff({ portal = "admin" }) {
 
       <section className="glass-card">
         <div className="card-header-row">
-          <h3>Active Team Task Queue</h3>
+          <h3>Team tasks</h3>
           <span className="count-badge">{myTeamTasks.length} open</span>
         </div>
 
@@ -163,11 +166,11 @@ export default function AdminStaff({ portal = "admin" }) {
                     </small>
                     {ticket.note && <p>{ticket.note}</p>}
                     {ticket.imageUrl && /^data:image\/(webp|jpeg|png);base64,/.test(ticket.imageUrl) &&
-                      <a href={ticket.imageUrl} download="ticket-photo">Download reported photo</a>}
+                      <a href={ticket.imageUrl} download="ticket-photo">Download photo</a>}
                   </div>
                   <div className="row-actions">
                     {portal === "admin" && (isAdmin || user.role === "frontdesk") && <Link className="btn-ghost-sm"
-                      to={"/admin/tickets?ticket=" + ticket._id}>{ticket.assignedTo ? "Review assignment" : "Assign staff"}</Link>}
+                      to={"/admin/tickets?ticket=" + ticket._id}>{ticket.assignedTo ? "Assignment" : "Assign staff"}</Link>}
                     {next && <>
                     {next[0] === "resolved" && (ticket.stay || ticket.isGuestReport) && <label>
                       Guest-visible resolution

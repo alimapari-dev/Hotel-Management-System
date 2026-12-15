@@ -12,6 +12,25 @@ const rooms = Array.from({length:6},(_,index)=>({
 }));
 const stacked=hotelLayout(rooms,[1,3],"all",true,false);
 
+test("wide schematic floors fill the map without clipping rooms or changing saved points",()=>{
+  const floor=rooms.slice(0,4).map(room=>({...room,floor:1}));
+  const compact=hotelLayout(floor,[1],1,true,false);
+  const wide=hotelLayout(floor,[1],1,true,false,true);
+  assert.ok(wide.box.width>compact.box.width);
+  const view=projectView(wide,920,260,homeCamera(wide,false),false);
+  assert.ok(view.scale>projectView(compact,920,260,homeCamera(compact,false),false).scale);
+  for (const room of wide.rooms) {
+    for (const point of room.points) {
+      for (const z of [-.24,wide.top]) {
+        const [x,y]=view.screen(point,z);
+        assert.ok(x>0 && x<920 && y>0 && y<260);
+      }
+    }
+    assert.equal(pickRoom(wide.rooms,view,...view.screen(roomAnchor(room)),false),room._id);
+  }
+  assert.ok(floor.every(room=>room.points[0].x===0 && room.points[0].y===0));
+});
+
 test("storeys align vertically, remain separated and preserve the flat overview",()=>{
   const [a,b]=stacked.levels;
   assert.ok(b[0].elevation>a[0].elevation+4);

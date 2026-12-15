@@ -1,7 +1,7 @@
 .ops-dashboard { display: grid; gap: 1rem; min-width: 0; }
 .ops-shortcuts { flex-wrap: wrap; }
 .ops-dashboard .kpi-card { color: inherit; text-decoration: none; }
-.ops-dashboard .kpi-card:hover .kpi-label { text-decoration: underline; }
+.ops-dashboard .kpi-card:hover .kpi-label { color: var(--accent); }
 .ops-dashboard .panel-card { min-width: 0; margin: 0; }
 .ops-dashboard .table-wrap { overflow-x: auto; }
 .ops-dashboard .table-wrap:focus-visible { outline-offset: 3px; }

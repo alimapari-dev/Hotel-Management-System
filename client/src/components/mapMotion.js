@@ -4,14 +4,14 @@ import { drawScene } from "./glassScene.js";
 
 // The render loop owns the camera and label transforms. No React state or
 // geometry allocations in pointer events. Sleep once the camera settles.
-export function mapMotion(canvas, tags, plan, fallback, onLost, inspect) {
+export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideChange) {
   const gl = !plan && !fallback && canvas.getContext("webgl2", {antialias:true, alpha:true});
   const gpu = gl && createGlassGPU(gl);
   if (gl && !gpu) { onLost(); return; }
   const ctx = !gpu && canvas.getContext("2d");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointers = new Map();
-  let layout, active, alerts, labels, pulses, view, camera, goal, panMode=false;
+  let layout, active, alerts, labels, pulses, view, camera, goal;
   let width=0, height=0, request=0, last=0, dragging=false, spin=0, lastMove=0;
   const container=canvas.parentElement;
   const grid=container.querySelector(".map-grid div");
@@ -123,6 +123,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect) {
   let gridRadius=0;
   const resize=new ResizeObserver(([entry])=>{
     width=entry.contentRect.width; height=entry.contentRect.height;
+    onWideChange(width > height * 2.25);
     gridRadius=Math.ceil(Math.hypot(width,height*2.25)/128)*64+64;
     grid.style.width=grid.style.height=gridRadius*2+"px";
     schedule();
@@ -139,7 +140,6 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect) {
   function zoom(factor,x=0,y=0) { zoomAt(goal,factor,x,y); schedule(); }
   function rotate(amount) { spin=0; goal.yaw+=amount; schedule(); }
   function wheel(event) {
-    if (event.target.closest(".map-tools")) return;
     if (!event.ctrlKey && document.activeElement!==canvas && !canvas.closest(".expanded")) return;
     event.preventDefault();
     const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
@@ -147,7 +147,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect) {
     zoom(Math.exp(-clamp(delta,-180,180)*(event.ctrlKey ? .006 : .0016)),event.clientX-rect.left-width/2,event.clientY-rect.top-height/2);
   }
   function down(e) {
-    if (pointers.size>=2 || e.target.closest(".map-tools")) return;
+    if (pointers.size>=2) return;
     const label=e.target.closest(".map-tag")?.dataset.room;
     e.preventDefault();
     canvas.focus({preventScroll:true});
@@ -155,7 +155,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect) {
     spin=0;
     lastMove=e.timeStamp;
     dragging=pointers.size>0;
-    pointers.set(e.pointerId,{label,x:e.clientX,y:e.clientY,pan:plan || panMode || e.shiftKey || e.button!==0});
+    pointers.set(e.pointerId,{label,x:e.clientX,y:e.clientY,pan:plan || e.shiftKey || e.button!==0});
   }
   function move(e) {
     const p=pointers.get(e.pointerId);
@@ -201,7 +201,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect) {
     else if (e.key.startsWith("Arrow")) {
       const x=Number(e.key==="ArrowRight")-Number(e.key==="ArrowLeft");
       const y=Number(e.key==="ArrowDown")-Number(e.key==="ArrowUp");
-      if(plan || panMode || e.shiftKey) { goal.x+=x*32; goal.y+=y*32; }
+      if(plan || e.shiftKey) { goal.x+=x*32; goal.y+=y*32; }
       else {rotate(x*.18);goal.pitch=clamp(goal.pitch+y*.12,.13,1.54);}
       schedule();
     } else return;
@@ -211,7 +211,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect) {
   canvas.addEventListener("keydown",key);
   canvas.addEventListener("webglcontextlost",onLost);
   for(const [type,listener] of Object.entries(events)) container.addEventListener(type,listener,{passive:false});
-  return {update,reset,zoom,rotate,pan(value){panMode=value;},dispose(){
+  return {update,reset,dispose(){
     resize.disconnect();
     cancelAnimationFrame(request);
     canvas.removeEventListener("keydown",key);

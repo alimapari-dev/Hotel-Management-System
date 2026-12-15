@@ -158,7 +158,7 @@ export default function IssueCatalogAdmin() {
         )}
 
         <form className="panel-card form-grid" onSubmit={handleSubmit}>
-          <h2>{editingId ? "Edit Catalog Item" : "Add Catalog Item"}</h2>
+          <h2>{editingId ? "Edit issue" : "New issue"}</h2>
           <div className="form-fields-row">
             <label className="form-field">
               <span>Category</span>
@@ -213,7 +213,7 @@ export default function IssueCatalogAdmin() {
             </label>
 
             <label className="form-field">
-              <span>Time Limit (min)</span>
+              <span>Limit (min)</span>
               <input
                 type="number"
                 min="1"
@@ -236,7 +236,7 @@ export default function IssueCatalogAdmin() {
               className="status-nav-link"
               disabled={!isAdmin || saving}
             >
-              {saving ? "Saving…" : editingId ? "Update Entry" : "Add Entry"}
+              {saving ? "Saving…" : editingId ? "Save changes" : "Add issue"}
             </button>
             {editingId && (
               <button type="button" className="editor-btn" onClick={resetForm}>
@@ -249,7 +249,7 @@ export default function IssueCatalogAdmin() {
         {loading ? (
           <p className="rooms-empty">Loading catalog…</p>
         ) : (
-          <div className="panel-card table-wrap">
+          <div className="panel-card table-wrap catalog-table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -268,17 +268,17 @@ export default function IssueCatalogAdmin() {
                     key={entry._id}
                     className={!entry.active ? "is-inactive-row" : ""}
                   >
-                    <td>{entry.category}</td>
-                    <td>{entry.issue}</td>
-                    <td>
+                    <td data-label="Category">{entry.category}</td>
+                    <td data-label="Issue">{entry.issue}</td>
+                    <td data-label="Severity">
                       <span className={`sev-pill sev-${entry.severity}`}>
                         {entry.severity}
                       </span>
                     </td>
-                    <td>{entry.responsibleTeam}</td>
-                    <td>{entry.timeLimitMinutes} min</td>
-                    <td>{entry.active ? "Active" : "Inactive"}</td>
-                    <td>
+                    <td data-label="Team">{entry.responsibleTeam}</td>
+                    <td data-label="Limit">{entry.timeLimitMinutes} min</td>
+                    <td data-label="Status">{entry.active ? "Active" : "Inactive"}</td>
+                    <td data-label="Actions">
                       <div className="table-actions">
                         <button
                           type="button"

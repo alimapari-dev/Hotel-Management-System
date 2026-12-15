@@ -9,7 +9,7 @@ import { useAuth } from "../utils/auth.jsx";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
 const SERVICES = ["breakfast", "lunch", "dinner", "outside"];
-const serviceLabel = (service) => service === "outside" ? "Outside service" : service.toUpperCase();
+const serviceLabel = (service) => service === "outside" ? "Outside service" : service.charAt(0).toUpperCase() + service.slice(1);
 
 const DEFAULT_TEMPLATES = {
   breakfast: {
@@ -67,7 +67,7 @@ function OrderTimeline({ order, hotelOffset }) {
 }
 
 export default function Kitchen() {
-  const { canManageKitchen, isAdmin } = useAuth();
+  const { canManageKitchen } = useAuth();
   const [query] = useSearchParams();
   const requestedOrder = query.get("order");
   const { showSuccess, showError } = useToast();
@@ -409,7 +409,7 @@ export default function Kitchen() {
 
         <section className="panel-card form-grid">
           <div className="login-header">
-            <h2>1. Buffet Menu Builder</h2>
+            <h2>Service menu</h2>
             <label className="editor-floor-field">
               <span>Date</span>
               <input
@@ -439,68 +439,71 @@ export default function Kitchen() {
             })}
           </div>
 
-          <div className="form-fields-row">
-            <label className="form-field">
-              <span>Service Start (HH:MM)</span>
-              <input
-                type="time"
-                value={menuForm.serviceStartTime}
-                onChange={(e) =>
-                  changeMenu({ ...menuForm, serviceStartTime: e.target.value })
-                }
-              />
-            </label>
-            <label className="form-field">
-              <span>Service End (HH:MM)</span>
-              <input
-                type="time"
-                value={menuForm.serviceEndTime}
-                onChange={(e) =>
-                  changeMenu({ ...menuForm, serviceEndTime: e.target.value })
-                }
-              />
-            </label>
-            <label className="form-field">
-              <span>Ordering opens {activeService === "outside" ? "(or enter windows below)" : "(optional)"}</span>
-              <input type="time" value={menuForm.orderingStartTime}
-                onChange={(event) => changeMenu({ ...menuForm, orderingStartTime: event.target.value })} />
-            </label>
-            <label className="form-field">
-              <span>Preorder Cutoff (HH:MM)</span>
-              <input
-                type="time"
-                value={menuForm.preorderCutoffTime}
-                onChange={(e) =>
-                  changeMenu({ ...menuForm, preorderCutoffTime: e.target.value })
-                }
-              />
-            </label>
-            <label className="form-field">
-              <span>Arrival Slots (24h comma-separated)</span>
-              <input
-                type="text"
-                value={menuForm.slotsText}
-                onChange={(e) =>
-                  changeMenu({ ...menuForm, slotsText: e.target.value })
-                }
-              />
-            </label>
-          </div>
+          <details className="menu-hours">
+            <summary>Service hours and ordering</summary>
+            <div className="form-fields-row">
+              <label className="form-field">
+                <span>Service starts</span>
+                <input
+                  type="time"
+                  value={menuForm.serviceStartTime}
+                  onChange={(e) =>
+                    changeMenu({ ...menuForm, serviceStartTime: e.target.value })
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>Service ends</span>
+                <input
+                  type="time"
+                  value={menuForm.serviceEndTime}
+                  onChange={(e) =>
+                    changeMenu({ ...menuForm, serviceEndTime: e.target.value })
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>Ordering opens {activeService === "outside" ? "(or enter windows below)" : "(optional)"}</span>
+                <input type="time" value={menuForm.orderingStartTime}
+                  onChange={(event) => changeMenu({ ...menuForm, orderingStartTime: event.target.value })} />
+              </label>
+              <label className="form-field">
+                <span>Preorder cutoff</span>
+                <input
+                  type="time"
+                  value={menuForm.preorderCutoffTime}
+                  onChange={(e) =>
+                    changeMenu({ ...menuForm, preorderCutoffTime: e.target.value })
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>Arrival times (24h, comma-separated)</span>
+                <input
+                  type="text"
+                  value={menuForm.slotsText}
+                  onChange={(e) =>
+                    changeMenu({ ...menuForm, slotsText: e.target.value })
+                  }
+                />
+              </label>
+            </div>
 
-          {activeService === "outside" && <label className="form-field">
-            <span>Ordering windows (24h ranges separated by commas)</span>
-            <input value={menuForm.orderingWindowsText || ""} placeholder="08:00-10:00, 15:00-17:00"
-              onChange={(event) => changeMenu({ ...menuForm, orderingWindowsText: event.target.value })} />
-          </label>}
-          <label className="perm-check">
-            <input type="checkbox" checked={menuForm.allowCustom} onChange={(event) =>
-              changeMenu({ ...menuForm, allowCustom: event.target.checked })} /> Accept custom meal requests for this service
-          </label>
+            {activeService === "outside" && <label className="form-field">
+              <span>Ordering windows (24h ranges separated by commas)</span>
+              <input value={menuForm.orderingWindowsText || ""} placeholder="08:00-10:00, 15:00-17:00"
+                onChange={(event) => changeMenu({ ...menuForm, orderingWindowsText: event.target.value })} />
+            </label>}
+            <label className="perm-check">
+              <input type="checkbox" checked={menuForm.allowCustom} onChange={(event) =>
+                changeMenu({ ...menuForm, allowCustom: event.target.checked })} /> Allow custom requests
+            </label>
+          </details>
           <div className="kitchen-dishes-box">
             <h3>Dishes ({menuForm.dishes.length})</h3>
             <div className="form-fields-row">
               <label className="form-field">
-                <span>Dish Name</span>
+                <span>Dish name</span>
                 <input
                   type="text"
                   placeholder="e.g. Grilled Salmon"
@@ -511,7 +514,7 @@ export default function Kitchen() {
                 />
               </label>
               <label className="form-field">
-                <span>Dietary Label</span>
+                <span>Dietary label</span>
                 <select
                   value={newDish.dietary}
                   onChange={(e) =>
@@ -552,7 +555,7 @@ export default function Kitchen() {
                 disabled={!canManageKitchen}
                 onClick={handleAddDish}
               >
-                + Add Dish
+                + Add dish
               </button>
             </div>
 
@@ -603,7 +606,7 @@ export default function Kitchen() {
               disabled={!canManageKitchen || savingMenu}
               onClick={() => saveMenu(false)}
             >
-              Save Draft
+              Save draft
             </button>
             <button
               type="button"
@@ -615,7 +618,7 @@ export default function Kitchen() {
                 ? "Saving…"
                 : currentMenu?.published
                   ? "Update Published Menu"
-                  : "Publish Menu"}
+                  : "Publish menu"}
             </button>
             {currentMenu?.published && <button type="button" className="editor-btn editor-btn-danger"
               disabled={savingMenu || editState.current.dirty} onClick={unpublishMenu}>Unpublish menu</button>}
@@ -628,11 +631,11 @@ export default function Kitchen() {
 
         <section className="panel-card form-grid">
           <h2>Preorder queue</h2>
-          {isAdmin && <p className="page-subtitle">Admin and Chef can confirm, propose times, decline, and update kitchen progress. Guests respond to proposed times from their own stay.</p>}
           {loading ? (
             <p className="page-subtitle">Loading preorders…</p>
           ) : (
-            SERVICES.map((svc) => {
+            !preorders.length ? <p className="page-subtitle">No preorders for this date.</p> :
+            SERVICES.filter(svc => ordersByService[svc].length).map((svc) => {
               const list = ordersByService[svc];
               const svcMenu = menus.find((m) => m.service === svc);
               const slots = svcMenu?.publishedSlots || [];
@@ -642,9 +645,6 @@ export default function Kitchen() {
                   <h3>
                     {serviceLabel(svc)} ({list.length})
                   </h3>
-                  {list.length === 0 ? (
-                    <p className="room-card-meta">No preorders for {svc}.</p>
-                  ) : (
                     <div className="table-wrap ops-kitchen-table" tabIndex={0} aria-label={serviceLabel(svc) + " order table"}>
                       <table className="data-table">
                         <thead>
@@ -874,7 +874,6 @@ export default function Kitchen() {
                         </tbody>
                       </table>
                     </div>
-                  )}
                 </div>
               );
             })

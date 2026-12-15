@@ -40,7 +40,7 @@ export default function AdminShell({ navItems, onLogout, title, subtitle, action
         <button onClick={onLogout}><LogOut size={16}/>Log out</button>
       </div>}
     </header>
-    <div className="portal-workspace">
+    <div className={title ? "portal-workspace admin-management" : "portal-workspace"}>
       {title && <header className="workspace-topbar">
         <div className="workspace-title-row"><div>
           <h1>{title}</h1>{subtitle && <p className="portal-subtitle">{subtitle}</p>}

@@ -21,7 +21,7 @@ export const issueStatusLabels = {
   on_the_way: "On the Way", in_progress: "In Progress", resolved: "Resolved",
 };
 const issuePopulates = [
-  { path: "room", select: "name floor status kind" },
+  { path: "room", select: "name floor status kind buildingId" },
   { path: "catalogEntry", select: "category issue severity responsibleTeam timeLimitMinutes" },
   { path: "assignedTo", select: "name role department availability" },
 ];
@@ -49,6 +49,7 @@ function managerIssue(issue, timing) {
 
 function notifyIssue(io, issue, data, event, { guestProgress = false, previousQueue } = {}) {
   io?.to("ticket-managers").emit(event, data);
+  io?.to("ticket-dispatch").emit("issue:queue_changed");
   const queue = issue.assignedTo ? "ticket-user:" + idOf(issue.assignedTo) + ":" + issue.assignedTeam : "ticket-team:" + issue.assignedTeam;
   io?.to(queue).emit(event, staffIssue(issue, issueTiming(issue)));
   if (previousQueue && previousQueue !== queue) io?.to(previousQueue).emit("issue:queue_changed");
@@ -94,6 +95,8 @@ export async function listIssues(req, res) {
     const guest = user.role === "guest_stay";
     const manager = managesIssues(user) && req.operationsPermissions?.has("ops.tickets.read");
     const map = !guest && req.query.view === "map";
+    const dispatch = user.role === "frontdesk" && req.operationsPermissions?.has("ops.tickets.read") &&
+      req.operationsPermissions.has("ops.tickets.assign") && (map || req.query.view === "dispatch");
     const filter = {};
     if (guest) filter.stay = user.stayId;
     if (req.query.room) {
@@ -102,7 +105,12 @@ export async function listIssues(req, res) {
       filter.room = req.query.room;
     }
 
-    if (!guest && !manager && !map) {
+    if (dispatch) {
+      // Active requests need dispatch across teams. Retain only the usual
+      // personal/team scope for historical work.
+      filter.$or = [{ status: { $ne: "resolved" } },
+        { assignedTeam: "frontdesk", assignedTo: { $in: [null, user.id] } }];
+    } else if (!guest && !manager && !map) {
       filter.assignedTeam = { $in: workerTeams(user) };
       filter.$or = [{ assignedTo: null }, { assignedTo: user.id }];
     }
@@ -135,7 +143,7 @@ export async function listIssues(req, res) {
       if (guest) return guestIssue(issue);
       const timing = issueTiming(issue, policy.defaultMinutes);
       if (manager) return managerIssue(issue, timing);
-      if (req.operationsPermissions?.has("ops.tickets.read") && canSeeWork(issue, user)) return staffIssue(issue, timing);
+      if (dispatch || (req.operationsPermissions?.has("ops.tickets.read") && canSeeWork(issue, user))) return staffIssue(issue, timing);
       return {
         _id: issue._id, room: issue.room, status: issue.status, severity: issue.severity,
         issue: "Active service ticket", startedAt: timing.startedAt, redacted: true,
@@ -272,6 +280,13 @@ async function persistRequest(req, res, written) {
   }
 }
 
+function acceptForAssignment(issue, actor, now) {
+  if (issue.status !== "open") return;
+  issue.acceptedAt = now;
+  issue.status = "accepted";
+  track(issue, actor, "Accepted for assignment", true, "accepted", now);
+}
+
 function assign(issue, staff, now) {
   issue.assignedTo = staff._id || staff.id;
   issue.assignedToName = staff.name;
@@ -360,8 +375,9 @@ export async function updateIssueStatus(req, res) {
       issue.assignmentAcceptedAt = now;
       action = "assignment_accepted";
       publicChange = false;
-    } else if (next === "assigned" && ["accepted", "assigned", "on_the_way", "in_progress"].includes(previous) && !assigned && servesTeam(user, issue.assignedTeam)) {
+    } else if (next === "assigned" && previous !== "resolved" && !assigned && servesTeam(user, issue.assignedTeam)) {
       if (!availableForAssignment(user)) return res.status(409).json({ error: "Set your availability to available before claiming work." });
+      acceptForAssignment(issue, user, now);
       assign(issue, user, now);
       if (previous === "on_the_way" || previous === "in_progress") issue.status = previous;
       issue.acceptedAt ||= now;
@@ -401,6 +417,12 @@ export async function updateIssueStatus(req, res) {
 export async function updateIssueDetails(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Invalid issue id." });
   const body = req.body || {};
+  const desk = req.user.role === "frontdesk";
+  if (desk && (!req.operationsPermissions.has("ops.tickets.assign") ||
+      (body.assignedTeam === undefined && body.assignedTo === undefined) ||
+      Object.keys(body).some(key => !["assignedTeam", "assignedTo", "version"].includes(key)))) {
+    return res.status(403).json({ error: "Front desk can only change the team or assignee." });
+  }
   if (["priority", "internalNotes", "resolutionNotes"].some((key) => body[key] !== undefined) &&
     !req.operationsPermissions?.has("ops.tickets.update")) return res.status(403).json({ error: "You cannot edit ticket details." });
   if (body.status !== undefined) return res.status(400).json({ error: "Use the ticket status action to change progress." });
@@ -416,6 +438,7 @@ export async function updateIssueDetails(req, res) {
     }
     const previousQueue = queueFor(issue);
     const previousAssignee = issue.assignedTo;
+    if (desk && issue.status === "resolved") return res.status(409).json({ error: "This ticket is closed." });
     const team = body.assignedTeam ?? issue.assignedTeam;
     const changedTeam = team !== issue.assignedTeam;
     if (!RESPONSIBLE_TEAMS.includes(team)) return res.status(400).json({ error: "Select a valid team." });
@@ -428,8 +451,8 @@ export async function updateIssueDetails(req, res) {
       return res.status(409).json({ error: "Release the current assignment or choose staff from the new team." });
     }
     if (assignmentChanged) {
-      if (issue.status === "open" && !issue.acceptedAt) {
-        return res.status(409).json({ error: "Accept the ticket before assigning staff." });
+      if ((issue.status === "open" || desk) && body.version === undefined) {
+        return res.status(409).json({ error: "Refresh the ticket before assigning staff." });
       }
       if (!body.assignedTo) {
         clearAssignment(issue);
@@ -443,7 +466,9 @@ export async function updateIssueDetails(req, res) {
         if (!availableForAssignment(staff)) {
           return res.status(409).json({ error: "Choose a staff member marked available." });
         }
-        assign(issue, staff, new Date());
+        const now = new Date();
+        acceptForAssignment(issue, req.user, now);
+        assign(issue, staff, now);
       }
     }
 
@@ -464,7 +489,7 @@ export async function updateIssueDetails(req, res) {
         notesEdited: body.internalNotes !== undefined || body.resolutionNotes !== undefined,
       }, req.user.role === "super_admin" ? trimmed(body.overrideReason) : ""),
     ]);
-    return res.json(data);
+    return res.json(desk ? staffIssue(issue, issueTiming(issue)) : data);
   } catch (error) {
     return mutationError(res, error);
   }

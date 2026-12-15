@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { AuthBar, NavLinks } from "../components/AuthBar.jsx";
+import BuildingSelect from "../components/BuildingSelect.jsx";
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
@@ -77,7 +78,9 @@ export default function FloorPlanImport() {
   const { isAdmin } = useAuth();
   const { showSuccess, showError } = useToast();
 
-  const [existingRooms, setExistingRooms] = useState([]);
+  const [buildingId, setBuildingId] = useState(() => new URLSearchParams(window.location.search).get("building") || "main");
+  const [allRooms, setExistingRooms] = useState([]);
+  const existingRooms = allRooms.filter(r => (r.buildingId || "main") === buildingId);
   const [pages, setPages] = useState([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [committing, setCommitting] = useState(false);
@@ -156,7 +159,7 @@ export default function FloorPlanImport() {
         const p = selected[i];
         const blob = await dataUrlToBlob(p.dataUrl);
         formData.append("files", blob, `floor-${p.floor}-${i}.png`);
-        floorsMeta.push(Number(p.floor) || i + 1);
+        floorsMeta.push(Number.isFinite(Number(p.floor)) ? Number(p.floor) : i + 1);
         pdfTextMeta.push(p.pdfTextItems || []);
       }
 
@@ -245,7 +248,7 @@ export default function FloorPlanImport() {
       // Save background floor plan images locally for tracing in HotelMapEditor
       const bgMap = {};
       for (const fl of analyzedFloors) {
-        bgMap[fl.floor] = {
+        bgMap[buildingId + ":" + fl.floor] = {
           imageDataUrl: fl.imageDataUrl,
           imageWidth: fl.imageWidth,
           imageHeight: fl.imageHeight,
@@ -259,10 +262,12 @@ export default function FloorPlanImport() {
       }
 
       const { data } = await api.post("/api/floorplans/commit", {
+        buildingId,
         rooms: roomsToSave,
       });
       showSuccess(`Saved ${data.rooms?.length || roomsToSave.length} structures to hotel map.`);
-      navigate(openDestination);
+      navigate(openDestination === "/map-editor" ? "/super-admin/hotel-builder?building=" + buildingId
+        : "/admin/map?roomId=" + data.rooms[0]._id);
     } catch (err) {
       showError(getApiErrorMessage(err, "Could not save imported layout."));
     } finally {
@@ -299,6 +304,10 @@ export default function FloorPlanImport() {
         <section className="panel-card form-grid">
           <div className="login-header">
             <h2>1. Upload Floor Plans & Assign Floors</h2>
+            <BuildingSelect value={buildingId} disabled={analyzing || committing} onChange={id => {
+              setBuildingId(id);
+              setAnalyzedFloors([]);
+            }}/>
             <button
               type="button"
               className="editor-btn editor-btn-active"

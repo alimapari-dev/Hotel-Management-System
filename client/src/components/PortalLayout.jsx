@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../utils/auth.jsx";
 import { ReconnectingBanner } from "./AuthBar.jsx";
+import AdminShell from "./AdminShell.jsx";
 
 export const PortalContext = createContext(false);
 
@@ -134,6 +135,15 @@ export default function PortalLayout({
     activePanel === "super_admin"
       ? SUPER_ADMIN_NAV
       : ADMIN_NAV.filter((item) => role === "super_admin" || item.roles.includes(role));
+
+  if (activePanel === "admin") {
+    return <PortalContext.Provider value={true}>
+      <ReconnectingBanner isReconnecting={reconnecting} force />
+      <AdminShell navItems={navItems} onLogout={handleLogout} title={title} subtitle={subtitle} actions={actions}>
+        {children}
+      </AdminShell>
+    </PortalContext.Provider>;
+  }
 
   return (
     <PortalContext.Provider value={true}>

@@ -123,8 +123,8 @@ export function isOverlappingAmenity(
   );
 }
 
-export function snapMeters(value) {
-  return Math.round(value / GRID_STEP_METERS) * GRID_STEP_METERS;
+export function snapMeters(value, step = GRID_STEP_METERS) {
+  return step ? Number((Math.round(value / step) * step).toFixed(6)) : value;
 }
 
 export function metersToDisplay(meters, unit) {

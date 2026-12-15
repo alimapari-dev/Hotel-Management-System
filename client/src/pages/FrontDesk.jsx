@@ -4,6 +4,7 @@ import { AuthBar, NavLinks, ReconnectingBanner } from "../components/AuthBar.jsx
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
+import { useBuildingNames } from "../utils/useBuildingNames.js";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
 function GuestCredentials({ stay, onCreated }) {
@@ -46,6 +47,7 @@ export default function FrontDesk() {
   const { showSuccess, showError } = useToast();
   const canManageStays = ["super_admin", "admin", "frontdesk"].includes(role);
 
+  const { prefix, reloadNames } = useBuildingNames();
   const [rooms, setRooms] = useState([]);
   const [stays, setStays] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -94,6 +96,7 @@ export default function FrontDesk() {
   }, [loadData]);
 
   const { isReconnecting } = useRoomSocket({
+    onFloorplanUpdated: () => { reloadNames(); loadData({ silent: true }); },
     onStayChanged: () => loadData({ silent: true }),
     onStatusChanged: ({ roomId, status }) => {
       setRooms((prev) =>
@@ -213,7 +216,7 @@ export default function FrontDesk() {
               >
                 {rooms.map((room) => (
                   <option key={room._id} value={room._id}>
-                    {room.name} (Floor {room.floor}) — {room.status.replaceAll("_", " ")}
+                    {prefix(room)}{room.name} (Floor {room.floor}) — {room.status.replaceAll("_", " ")}
                   </option>
                 ))}
               </select>
@@ -233,7 +236,7 @@ export default function FrontDesk() {
           {lastIssuedStay && (
             <div className="access-code-callout" role="status">
               Guest <strong>{lastIssuedStay.guestName}</strong> checked into{" "}
-              <strong>{lastIssuedStay.room?.name}</strong> · Access Code:{" "}
+              <strong>{prefix(rooms.find(r => r._id === lastIssuedStay.room?._id))}{lastIssuedStay.room?.name}</strong> · Access Code:{" "}
               <code className="access-code-pill">{lastIssuedStay.accessCode}</code>
             </div>
           )}
@@ -253,7 +256,7 @@ export default function FrontDesk() {
                     <div>
                       <h3 className="room-card-title">{stay.guestName}</h3>
                       <div className="room-card-meta">
-                        {stay.room?.name || "Room"} · Checked in{" "}
+                        {prefix(rooms.find(r => r._id === stay.room?._id))}{stay.room?.name || "Room"} · Checked in{" "}
                         {new Date(stay.checkIn).toLocaleTimeString()}
                       </div>
                     </div>

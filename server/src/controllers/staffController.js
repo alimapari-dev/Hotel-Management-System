@@ -2,7 +2,28 @@ import mongoose from "mongoose";
 import { recordAudit, refreshOperationsSockets } from "../utils/permissions.js";
 import { recordActivity } from "../utils/activityFeed.js";
 import Issue from "../models/Issue.js";
+import { availableForAssignment, issueWorkers } from "../utils/issueOperations.js";
 import User, { STAFF_AVAILABILITY, STAFF_DEPARTMENTS } from "../models/User.js";
+
+// A dispatch roster contains no contact information or staff-management fields.
+export async function listAssignees(req, res) {
+  try {
+    const [staff, workload] = await Promise.all([
+      User.find({ role: { $in: issueWorkers }, active: { $ne: false } })
+        .select("name role department availability").sort({ name: 1 }).lean(),
+      Issue.aggregate([
+        { $match: { status: { $ne: "resolved" }, assignedTo: { $ne: null } } },
+        { $group: { _id: "$assignedTo", count: { $sum: 1 } } },
+      ]),
+    ]);
+    const counts = new Map(workload.map(row => [String(row._id), row.count]));
+    return res.json(staff.filter(availableForAssignment).map(member => ({
+      ...member, activeAssignments: counts.get(String(member._id)) || 0,
+    })));
+  } catch {
+    return res.status(500).json({ error: "Could not load available staff." });
+  }
+}
 
 export async function listStaff(req, res) {
   try {
@@ -85,7 +106,7 @@ export async function updateStaffAvailability(req, res) {
       await target.save();
       const io = req.app.get("io");
       if (changedDepartment) refreshOperationsSockets(io, "ops-user:" + target.id);
-      io?.to("ticket-managers").emit("staff:changed");
+      io?.to("ticket-managers").to("ticket-dispatch").emit("staff:changed");
       await Promise.all([
         recordAudit({ req, actionType: "STAFF_AVAILABILITY_UPDATED", resourceType: "User", resourceId: target.id,
           summary: "Staff availability or department updated", details: { availability: target.availability, department: target.department } }),

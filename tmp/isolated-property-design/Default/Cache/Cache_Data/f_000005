@@ -1,0 +1,1011 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/AdminMap.jsx");import __vite__cjsImport0_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=549c0bb6"; const Fragment = __vite__cjsImport0_react_jsxDevRuntime["Fragment"]; const jsxDEV = __vite__cjsImport0_react_jsxDevRuntime["jsxDEV"];
+import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
+let prevRefreshReg;
+let prevRefreshSig;
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react can't detect preamble. Something is wrong."
+    );
+  }
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+var _s = $RefreshSig$(), _s2 = $RefreshSig$();
+import __vite__cjsImport3_react from "/node_modules/.vite/deps/react.js?v=549c0bb6"; const memo = __vite__cjsImport3_react["memo"]; const useCallback = __vite__cjsImport3_react["useCallback"]; const useEffect = __vite__cjsImport3_react["useEffect"]; const useLayoutEffect = __vite__cjsImport3_react["useLayoutEffect"]; const useMemo = __vite__cjsImport3_react["useMemo"]; const useRef = __vite__cjsImport3_react["useRef"]; const useState = __vite__cjsImport3_react["useState"];
+import { Link, useSearchParams } from "/node_modules/.vite/deps/react-router-dom.js?v=549c0bb6";
+import {
+  Box,
+  Building2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Focus,
+  Hand,
+  Layers,
+  Maximize2,
+  Minimize2,
+  Minus,
+  MousePointer2,
+  Plus,
+  RotateCw,
+  Scan,
+  Tag,
+  Ticket,
+  UnfoldHorizontal
+} from "/node_modules/.vite/deps/lucide-react.js?v=549c0bb6";
+import { useAuth } from "/src/utils/auth.jsx";
+import { groupBuildings, propertyAlerts, propertyLayout } from "/src/utils/propertyLayout.js";
+import { hotelLayout } from "/src/utils/floorLayout.js";
+import {
+  computeAreaSqMeters,
+  computePerimeterMeters,
+  formatArea,
+  formatLength,
+  getRoomStatusMeta,
+  getWalls,
+  ROOM_STATUS_OPTIONS
+} from "/src/utils/roomGeometry.js";
+import { mapMotion } from "/src/components/mapMotion.js";
+function IconButton({ icon: Icon, label, ...props }) {
+  return /* @__PURE__ */ jsxDEV("button", { type: "button", title: label, "aria-label": label, ...props, children: /* @__PURE__ */ jsxDEV(Icon, { size: 18 }, void 0, false, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 36,
+    columnNumber: 76
+  }, this) }, void 0, false, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 36,
+    columnNumber: 10
+  }, this);
+}
+_c = IconButton;
+const MapViewport = _s(memo(_c2 = _s(function MapViewport2({ layout, activeId, select, alerts, plan, floor, spaced, setSpaced }) {
+  _s();
+  const canvas = useRef(null);
+  const controls = useRef(null);
+  const tags = useRef(/* @__PURE__ */ new Map());
+  const [fallback, setFallback] = useState(false);
+  const [showLabels, setShowLabels] = useState(true);
+  const [pan, setPan] = useState(false);
+  const previousFloor = useRef(floor);
+  const action = useRef(select);
+  useLayoutEffect(() => {
+    action.current = select;
+  }, [select]);
+  useLayoutEffect(() => {
+    const controller = mapMotion(canvas.current, tags.current, plan, fallback, () => setFallback(true), (id) => action.current(id));
+    controls.current = controller;
+    return () => controller?.dispose();
+  }, [plan, fallback]);
+  useLayoutEffect(() => {
+    const controller = controls.current;
+    controller?.update(layout, activeId, alerts);
+    controller?.pan(pan);
+    if (previousFloor.current !== floor) controller?.reset(true);
+    previousFloor.current = floor;
+  }, [layout, activeId, alerts, showLabels, pan, fallback, plan, select, floor]);
+  return /* @__PURE__ */ jsxDEV("div", { className: layout.stacked ? "glass-viewport stacked" : "glass-viewport", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "map-grid", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("div", {}, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 62,
+      columnNumber: 50
+    }, this) }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 62,
+      columnNumber: 5
+    }, this),
+    /* @__PURE__ */ jsxDEV(
+      "canvas",
+      {
+        ref: canvas,
+        tabIndex: 0,
+        "aria-label": "Hotel map. Arrow keys move the camera, plus and minus zoom, Home resets the view.",
+        onContextMenu: (e) => e.preventDefault()
+      },
+      plan ? "plan" : fallback ? "canvas" : "gpu",
+      false,
+      {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 63,
+        columnNumber: 5
+      },
+      this
+    ),
+    layout.overview && layout.rooms.map((room) => alerts.get(room._id)?.length > 0 && /* @__PURE__ */ jsxDEV("div", { className: "property-pulse", "data-block": room._id, "aria-hidden": "true" }, room._id, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 67,
+      columnNumber: 5
+    }, this)),
+    layout.rooms.map((room) => {
+      const count = alerts.get(room._id)?.length || 0;
+      if (!showLabels && !count) return null;
+      const status = getRoomStatusMeta(room.status);
+      return /* @__PURE__ */ jsxDEV(
+        "button",
+        {
+          className: "map-tag" + (count ? " has-ticket" : ""),
+          "data-room": room._id,
+          "aria-pressed": room._id === activeId,
+          ref: (el) => {
+            if (el) tags.current.set(room._id, el);
+            else tags.current.delete(room._id);
+          },
+          title: room.name + " · " + (room.summaryType ? plural(room.roomCount, "room") : status.label),
+          onClick: () => select(room._id),
+          children: [
+            /* @__PURE__ */ jsxDEV("i", { style: { background: count ? "#ff5061" : room.summaryType ? "#69eccb" : status.color } }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 75,
+              columnNumber: 9
+            }, this),
+            floor === "all" && /* @__PURE__ */ jsxDEV("small", { children: [
+              "F",
+              room.floor
+            ] }, void 0, true, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 75,
+              columnNumber: 122
+            }, this),
+            /* @__PURE__ */ jsxDEV("span", { children: room.name }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 76,
+              columnNumber: 9
+            }, this),
+            count > 0 && /* @__PURE__ */ jsxDEV("b", { children: count }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 76,
+              columnNumber: 47
+            }, this)
+          ]
+        },
+        room._id,
+        true,
+        {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 72,
+          columnNumber: 14
+        },
+        this
+      );
+    }),
+    /* @__PURE__ */ jsxDEV("div", { className: "map-tools", children: [
+      /* @__PURE__ */ jsxDEV(IconButton, { label: "Zoom in", icon: Plus, onClick: () => controls.current.zoom(1.22) }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 80,
+        columnNumber: 7
+      }, this),
+      /* @__PURE__ */ jsxDEV(IconButton, { label: "Zoom out", icon: Minus, onClick: () => controls.current.zoom(1 / 1.22) }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 81,
+        columnNumber: 7
+      }, this),
+      /* @__PURE__ */ jsxDEV(IconButton, { label: "Reset view", icon: Focus, onClick: () => controls.current.reset() }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 82,
+        columnNumber: 7
+      }, this),
+      !plan && /* @__PURE__ */ jsxDEV(IconButton, { label: "Pan instead of orbit", icon: Hand, "aria-pressed": pan, onClick: () => setPan(!pan) }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 83,
+        columnNumber: 17
+      }, this),
+      !plan && /* @__PURE__ */ jsxDEV(IconButton, { label: "Rotate 45°", icon: RotateCw, onClick: () => controls.current.rotate(Math.PI / 4) }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 84,
+        columnNumber: 17
+      }, this),
+      !plan && !layout.overview && layout.rooms.length > 1 && /* @__PURE__ */ jsxDEV(
+        IconButton,
+        {
+          label: "Space rooms apart",
+          icon: UnfoldHorizontal,
+          "aria-pressed": spaced,
+          onClick: () => setSpaced(!spaced)
+        },
+        void 0,
+        false,
+        {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 85,
+          columnNumber: 64
+        },
+        this
+      ),
+      /* @__PURE__ */ jsxDEV(IconButton, { label: "Map labels", icon: Tag, "aria-pressed": showLabels, onClick: () => setShowLabels(!showLabels) }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 87,
+        columnNumber: 7
+      }, this)
+    ] }, void 0, true, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 79,
+      columnNumber: 5
+    }, this),
+    /* @__PURE__ */ jsxDEV("small", { className: "map-hint", children: [
+      /* @__PURE__ */ jsxDEV(MousePointer2, { size: 13 }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 89,
+        columnNumber: 33
+      }, this),
+      " ",
+      plan || pan ? "Drag to pan" : "Drag to orbit · Shift + drag to pan",
+      " · Click then scroll to zoom"
+    ] }, void 0, true, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 89,
+      columnNumber: 5
+    }, this)
+  ] }, void 0, true, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 61,
+    columnNumber: 10
+  }, this);
+}, "rzOaRHbzeg0r+7U7qPQGe+iTMNc=")), "rzOaRHbzeg0r+7U7qPQGe+iTMNc=");
+_c3 = MapViewport;
+function MiniPlan({ layout, activeId, select }) {
+  const { x, y, width, height } = layout.box;
+  return /* @__PURE__ */ jsxDEV("svg", { className: "mini-plan", viewBox: [x - 0.3, y - 0.3, width + 0.6, height + 0.6].join(" "), "aria-label": "Floor outline", children: layout.rooms.map((room) => /* @__PURE__ */ jsxDEV("g", { onClick: () => select(room._id), children: [
+    /* @__PURE__ */ jsxDEV("title", { children: room.name }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 97,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV(
+      "polygon",
+      {
+        points: room.points.map((p) => p.x + "," + p.y).join(" "),
+        vectorEffect: "non-scaling-stroke",
+        fill: room._id === activeId ? "#21594b" : "#252b2d",
+        stroke: room._id === activeId ? "#71ffd0" : "#b5bfc0"
+      },
+      void 0,
+      false,
+      {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 98,
+        columnNumber: 7
+      },
+      this
+    ),
+    room.amenities?.map((a, i) => {
+      const [w, d] = a.type === "bed" ? [1.6, 2] : a.type === "TV" || a.type === "AC" ? [1, 0.24] : [0.55, 0.55];
+      return /* @__PURE__ */ jsxDEV(
+        "rect",
+        {
+          x: a.x - w / 2,
+          y: a.y - d / 2,
+          width: w,
+          height: d,
+          rx: ".06",
+          fill: "none",
+          strokeWidth: ".75",
+          stroke: "#dfffeeab",
+          vectorEffect: "non-scaling-stroke",
+          transform: `rotate(${a.rotation || 0} ${a.x} ${a.y})`
+        },
+        i,
+        false,
+        {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 102,
+          columnNumber: 16
+        },
+        this
+      );
+    })
+  ] }, room._id, true, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 96,
+    columnNumber: 33
+  }, this)) }, void 0, false, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 95,
+    columnNumber: 10
+  }, this);
+}
+_c4 = MiniPlan;
+const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+function PropertyPanel({ building, list, alerts, inspect, canBuildStructure }) {
+  return /* @__PURE__ */ jsxDEV("aside", { className: "room-panel property-panel", children: [
+    /* @__PURE__ */ jsxDEV("h2", { children: building ? building.name : "Buildings" }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 113,
+      columnNumber: 5
+    }, this),
+    /* @__PURE__ */ jsxDEV("small", { children: building ? "Select a floor to view rooms" : "Select a building to view floors" }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 114,
+      columnNumber: 5
+    }, this),
+    /* @__PURE__ */ jsxDEV("div", { children: [...list].sort((a, b) => building ? b.floor - a.floor : 0).map((block) => {
+      const count = alerts.get(block._id)?.length || 0;
+      return /* @__PURE__ */ jsxDEV("button", { type: "button", onClick: () => inspect(block._id), children: [
+        building ? /* @__PURE__ */ jsxDEV(Layers, { size: 18 }, void 0, false, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 119,
+          columnNumber: 23
+        }, this) : /* @__PURE__ */ jsxDEV(Building2, { size: 18 }, void 0, false, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 119,
+          columnNumber: 46
+        }, this),
+        /* @__PURE__ */ jsxDEV("span", { children: [
+          /* @__PURE__ */ jsxDEV("strong", { children: block.name }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 120,
+            columnNumber: 17
+          }, this),
+          /* @__PURE__ */ jsxDEV("small", { children: [
+            !building && plural(block.stories, "floor") + " · ",
+            plural(block.roomCount, "room")
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 121,
+            columnNumber: 13
+          }, this),
+          count > 0 && /* @__PURE__ */ jsxDEV("em", { children: plural(count, "open ticket") }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 122,
+            columnNumber: 27
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 120,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV(ChevronRight, { size: 15 }, void 0, false, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 124,
+          columnNumber: 11
+        }, this)
+      ] }, block._id, true, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 118,
+        columnNumber: 16
+      }, this);
+    }) }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 115,
+      columnNumber: 5
+    }, this),
+    canBuildStructure && /* @__PURE__ */ jsxDEV(Link, { to: "/super-admin/hotel-builder?tab=buildings", children: "Manage buildings" }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 128,
+      columnNumber: 27
+    }, this)
+  ] }, void 0, true, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 112,
+    columnNumber: 10
+  }, this);
+}
+_c5 = PropertyPanel;
+export default function AdminMap({
+  dashboard,
+  buildings,
+  rooms,
+  alerts,
+  connected,
+  error,
+  loading,
+  reload,
+  activeId,
+  select,
+  changeStatus,
+  updating,
+  report,
+  resolve,
+  resolving,
+  elapsed,
+  reportForm
+}) {
+  _s2();
+  const { canUpdateStatus, isAdmin, canBuildStructure } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const linkedRoom = rooms.find((r) => r._id === params.get("roomId"));
+  const [plan, setPlan] = useState(false);
+  const [spaced, setSpaced] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [details, setDetails] = useState(false);
+  const dialog = useRef(null);
+  const reporting = Boolean(reportForm);
+  useEffect(() => {
+    if (reporting) dialog.current?.showModal();
+    else
+      dialog.current?.close();
+  }, [reporting, error, loading]);
+  const groups = useMemo(() => groupBuildings(buildings, rooms), [buildings, rooms]);
+  const buildingId = linkedRoom ? linkedRoom.buildingId || "main" : params.get("building");
+  const building = groups.find((b) => b._id === buildingId);
+  const floors = useMemo(() => building?.floors.map((f) => f.floor) || [], [building]);
+  const requested = linkedRoom?.floor ?? params.get("floor");
+  const floor = requested === "all" && floors.length ? "all" : requested != null && floors.includes(Number(requested)) ? Number(requested) : null;
+  const overview = floor === null;
+  const layout = useMemo(() => overview ? propertyLayout(groups, building) : hotelLayout(building.rooms, floors, floor, spaced, plan), [groups, building, overview, floors, floor, spaced, plan]);
+  const markers = useMemo(() => propertyAlerts(layout, alerts), [layout, alerts]);
+  const list = layout?.rooms || [];
+  const room = overview ? null : list.find((r) => r._id === (linkedRoom?._id || activeId)) || list.find((r) => markers.get(r._id)?.length) || list.find((r) => r.kind !== "corridor") || list[0];
+  const tickets = alerts.get(room?._id) || [];
+  useEffect(() => {
+    if (room && room._id !== activeId) select(room._id);
+  }, [room, activeId, select]);
+  useEffect(() => {
+    if (!expanded) return;
+    function escape(e) {
+      if (e.key === "Escape" && !dialog.current?.open) setExpanded(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [expanded]);
+  const navigateMap = useCallback((id, level = null) => {
+    const next = new URLSearchParams(params);
+    next.delete("roomId");
+    if (id) next.set("building", id);
+    else next.delete("building");
+    if (level != null) next.set("floor", String(level));
+    else next.delete("floor");
+    setParams(next);
+    select(null);
+    setDetails(false);
+    setPlan(false);
+  }, [params, setParams, select]);
+  const inspect = useCallback((id) => {
+    if (!overview) {
+      if (linkedRoom) {
+        const next = new URLSearchParams(params);
+        next.set("roomId", id);
+        setParams(next, { replace: true });
+      }
+      select(id);
+      setDetails(false);
+    } else if (building) navigateMap(building._id, id.slice("floor:".length));
+    else
+      navigateMap(id);
+  }, [overview, linkedRoom, params, setParams, building, navigateMap, select]);
+  if (loading || error) return /* @__PURE__ */ jsxDEV("div", { className: "hotel-map map-message", role: "status", children: [
+    error || "Loading hotel map…",
+    error && /* @__PURE__ */ jsxDEV("button", { onClick: reload, children: "Retry" }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 197,
+      columnNumber: 15
+    }, this)
+  ] }, void 0, true, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 195,
+    columnNumber: 32
+  }, this);
+  const status = getRoomStatusMeta(room?.status);
+  const count = overview ? list.reduce((n, b) => n + b.roomCount, 0) : list.filter((r) => r.kind !== "corridor").length;
+  const total = list.reduce((n, b) => n + (markers.get(b._id)?.length || 0), 0);
+  return /* @__PURE__ */ jsxDEV("section", { className: `hotel-map ${dashboard ? "" : "map-page"} ${expanded ? "expanded" : ""}`, "aria-label": "Live hotel map", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "map-head", children: [
+      /* @__PURE__ */ jsxDEV("div", { children: [
+        /* @__PURE__ */ jsxDEV("h1", { children: [
+          dashboard ? "Hotel overview" : "Live hotel map",
+          /* @__PURE__ */ jsxDEV("small", { className: connected ? "online" : "", children: connected ? "Live" : "Offline" }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 206,
+            columnNumber: 62
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 206,
+          columnNumber: 9
+        }, this),
+        /* @__PURE__ */ jsxDEV("p", { children: [
+          plural(count, "room"),
+          " · ",
+          overview ? plural(list.length, building ? "floor" : "building") : floor === "all" ? plural(floors.length, "floor") : "Floor " + floor,
+          total > 0 && /* @__PURE__ */ jsxDEV("strong", { className: "map-alert-total", children: [
+            " · ",
+            plural(total, "open ticket")
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 209,
+            columnNumber: 25
+          }, this),
+          !overview && (layout.schematic ? /* @__PURE__ */ jsxDEV("span", { title: "Rooms are arranged for visibility without changing their coordinates.", children: " · Schematic layout" }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 210,
+            columnNumber: 45
+          }, this) : spaced && !plan && list.length > 1 && /* @__PURE__ */ jsxDEV("span", { title: "Switch off room spacing to see the saved layout.", children: " · Spaced view" }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 211,
+            columnNumber: 49
+          }, this))
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 207,
+          columnNumber: 9
+        }, this)
+      ] }, void 0, true, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 205,
+        columnNumber: 7
+      }, this),
+      /* @__PURE__ */ jsxDEV("div", { className: "map-filters property-filters", children: [
+        building && /* @__PURE__ */ jsxDEV(
+          "button",
+          {
+            type: "button",
+            className: "property-back",
+            "aria-label": overview ? "Back to buildings" : "Back to floors",
+            title: overview ? "Back to buildings" : "Back to floors",
+            onClick: () => navigateMap(overview ? null : building._id),
+            children: /* @__PURE__ */ jsxDEV(ChevronLeft, { size: 17 }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 216,
+              columnNumber: 11
+            }, this)
+          },
+          void 0,
+          false,
+          {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 214,
+            columnNumber: 22
+          },
+          this
+        ),
+        /* @__PURE__ */ jsxDEV("label", { children: [
+          /* @__PURE__ */ jsxDEV(Building2, { size: 16 }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 218,
+            columnNumber: 16
+          }, this),
+          /* @__PURE__ */ jsxDEV("select", { "aria-label": "Building", value: building?._id || "", onChange: (e) => navigateMap(e.target.value), children: [
+            /* @__PURE__ */ jsxDEV("option", { value: "", children: "All buildings" }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 219,
+              columnNumber: 11
+            }, this),
+            groups.map((b) => /* @__PURE__ */ jsxDEV("option", { value: b._id, children: b.name }, b._id, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 220,
+              columnNumber: 30
+            }, this))
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 218,
+            columnNumber: 39
+          }, this),
+          /* @__PURE__ */ jsxDEV(ChevronDown, { size: 14 }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 221,
+            columnNumber: 18
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 218,
+          columnNumber: 9
+        }, this),
+        !!floors.length && /* @__PURE__ */ jsxDEV("label", { children: [
+          /* @__PURE__ */ jsxDEV(Layers, { size: 16 }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 222,
+            columnNumber: 36
+          }, this),
+          /* @__PURE__ */ jsxDEV("select", { "aria-label": "Floor", value: floor ?? "", onChange: (e) => {
+            navigateMap(building._id, e.target.value || null);
+          }, children: [
+            /* @__PURE__ */ jsxDEV("option", { value: "", children: "Floor stack" }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 225,
+              columnNumber: 11
+            }, this),
+            floors.map((f) => /* @__PURE__ */ jsxDEV("option", { value: f, children: [
+              "Floor ",
+              f
+            ] }, f, true, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 226,
+              columnNumber: 30
+            }, this)),
+            /* @__PURE__ */ jsxDEV("option", { value: "all", children: "All rooms" }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 226,
+              columnNumber: 76
+            }, this)
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 222,
+            columnNumber: 56
+          }, this),
+          /* @__PURE__ */ jsxDEV(ChevronDown, { size: 14 }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 227,
+            columnNumber: 18
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 222,
+          columnNumber: 29
+        }, this),
+        !overview && /* @__PURE__ */ jsxDEV("label", { children: [
+          plan ? /* @__PURE__ */ jsxDEV(Scan, { size: 16 }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 228,
+            columnNumber: 38
+          }, this) : /* @__PURE__ */ jsxDEV(Box, { size: 16 }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 228,
+            columnNumber: 59
+          }, this),
+          /* @__PURE__ */ jsxDEV("select", { "aria-label": "Map view", value: plan ? "plan" : "glass", onChange: (e) => setPlan(e.target.value === "plan"), children: [
+            /* @__PURE__ */ jsxDEV("option", { value: "glass", children: "3D Glass" }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 229,
+              columnNumber: 11
+            }, this),
+            /* @__PURE__ */ jsxDEV("option", { value: "plan", children: "2D Plan" }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 229,
+              columnNumber: 50
+            }, this)
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 228,
+            columnNumber: 77
+          }, this),
+          /* @__PURE__ */ jsxDEV(ChevronDown, { size: 14 }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 230,
+            columnNumber: 18
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 228,
+          columnNumber: 23
+        }, this)
+      ] }, void 0, true, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 213,
+        columnNumber: 7
+      }, this),
+      /* @__PURE__ */ jsxDEV(IconButton, { icon: expanded ? Minimize2 : Maximize2, label: expanded ? "Exit expanded view" : "Expand map", onClick: () => setExpanded(!expanded) }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 232,
+        columnNumber: 7
+      }, this)
+    ] }, void 0, true, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 204,
+      columnNumber: 5
+    }, this),
+    /* @__PURE__ */ jsxDEV("div", { className: "map-body", children: [
+      layout ? /* @__PURE__ */ jsxDEV(
+        MapViewport,
+        {
+          layout,
+          alerts: markers,
+          activeId: room?._id,
+          select: inspect,
+          plan: !overview && plan,
+          floor: floor ?? layout.overview,
+          spaced,
+          setSpaced
+        },
+        void 0,
+        false,
+        {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 235,
+          columnNumber: 17
+        },
+        this
+      ) : /* @__PURE__ */ jsxDEV("div", { className: "property-empty", children: [
+        /* @__PURE__ */ jsxDEV(Building2, { size: 34 }, void 0, false, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 237,
+          columnNumber: 11
+        }, this),
+        "No floors mapped in this building yet.",
+        /* @__PURE__ */ jsxDEV("button", { onClick: () => navigateMap(null), children: "Back to buildings" }, void 0, false, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 238,
+          columnNumber: 11
+        }, this)
+      ] }, void 0, true, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 236,
+        columnNumber: 50
+      }, this),
+      overview ? /* @__PURE__ */ jsxDEV(PropertyPanel, { ...{ building, list, inspect, canBuildStructure }, alerts: markers }, void 0, false, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 240,
+        columnNumber: 19
+      }, this) : /* @__PURE__ */ jsxDEV("aside", { className: "room-panel", children: [
+        /* @__PURE__ */ jsxDEV("div", { className: "room-panel-title", children: [
+          /* @__PURE__ */ jsxDEV("label", { children: [
+            /* @__PURE__ */ jsxDEV("select", { value: room._id, "aria-label": "Inspect room", onChange: (e) => inspect(e.target.value), children: list.map((r) => /* @__PURE__ */ jsxDEV("option", { value: r._id, children: [
+              r.name,
+              floor === "all" && " · F" + r.floor
+            ] }, r._id, true, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 243,
+              columnNumber: 30
+            }, this)) }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 242,
+              columnNumber: 18
+            }, this),
+            /* @__PURE__ */ jsxDEV(ChevronDown, { size: 14 }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 244,
+              columnNumber: 20
+            }, this)
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 242,
+            columnNumber: 11
+          }, this),
+          /* @__PURE__ */ jsxDEV("div", { children: [-1, 1].map((n) => /* @__PURE__ */ jsxDEV(
+            IconButton,
+            {
+              label: n < 0 ? "Previous room" : "Next room",
+              icon: n < 0 ? ChevronLeft : ChevronRight,
+              onClick: () => inspect(list[(list.indexOf(room) + n + list.length) % list.length]._id)
+            },
+            n,
+            false,
+            {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 245,
+              columnNumber: 36
+            },
+            this
+          )) }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 245,
+            columnNumber: 11
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 241,
+          columnNumber: 9
+        }, this),
+        /* @__PURE__ */ jsxDEV("small", { children: [
+          "Floor ",
+          room.floor,
+          " · ",
+          room.amenities?.length || 0,
+          " ",
+          room.amenities?.length === 1 ? "amenity" : "amenities"
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 248,
+          columnNumber: 9
+        }, this),
+        !details && /* @__PURE__ */ jsxDEV(MiniPlan, { layout: layout.outline, activeId: room._id, select: inspect }, void 0, false, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 249,
+          columnNumber: 22
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "inspect-row", children: [
+          "Status ",
+          /* @__PURE__ */ jsxDEV("label", { children: [
+            /* @__PURE__ */ jsxDEV("i", { style: { background: status.color } }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 251,
+              columnNumber: 11
+            }, this),
+            /* @__PURE__ */ jsxDEV(
+              "select",
+              {
+                value: room.status,
+                "aria-label": "Room status",
+                disabled: updating || !canUpdateStatus || activeId !== room._id,
+                onChange: (e) => changeStatus(e.target.value),
+                children: ROOM_STATUS_OPTIONS.map((o) => /* @__PURE__ */ jsxDEV("option", { value: o.value, children: o.label }, o.value, false, {
+                  fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+                  lineNumber: 253,
+                  columnNumber: 45
+                }, this))
+              },
+              void 0,
+              false,
+              {
+                fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+                lineNumber: 251,
+                columnNumber: 53
+              },
+              this
+            ),
+            /* @__PURE__ */ jsxDEV(ChevronDown, { size: 12 }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 254,
+              columnNumber: 20
+            }, this)
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 250,
+            columnNumber: 45
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 250,
+          columnNumber: 9
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "inspect-row", children: [
+          "Floor area ",
+          /* @__PURE__ */ jsxDEV("strong", { children: formatArea(computeAreaSqMeters(room.points), "m") }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 255,
+            columnNumber: 49
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 255,
+          columnNumber: 9
+        }, this),
+        details && /* @__PURE__ */ jsxDEV(Fragment, { children: [
+          /* @__PURE__ */ jsxDEV("div", { className: "inspect-row", children: [
+            "Perimeter ",
+            /* @__PURE__ */ jsxDEV("strong", { children: formatLength(computePerimeterMeters(getWalls(room.points, true)), "m") }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 257,
+              columnNumber: 50
+            }, this)
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 257,
+            columnNumber: 11
+          }, this),
+          /* @__PURE__ */ jsxDEV("div", { className: "inspect-row", children: [
+            "Wall height ",
+            /* @__PURE__ */ jsxDEV("strong", { children: formatLength(room.wallHeight || 3, "m") }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 258,
+              columnNumber: 52
+            }, this)
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 258,
+            columnNumber: 11
+          }, this),
+          room.amenities?.map((a, i) => /* @__PURE__ */ jsxDEV("div", { className: "inspect-row", children: [
+            a.type,
+            /* @__PURE__ */ jsxDEV("strong", { children: (a.status || "working").replaceAll("_", " ") }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 259,
+              columnNumber: 87
+            }, this)
+          ] }, i, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 259,
+            columnNumber: 42
+          }, this)),
+          canBuildStructure && /* @__PURE__ */ jsxDEV(Link, { to: "/super-admin/hotel-builder?roomId=" + room._id, children: "Edit room" }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 260,
+            columnNumber: 33
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 256,
+          columnNumber: 21
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "inspect-row", children: [
+          "Open tickets ",
+          /* @__PURE__ */ jsxDEV("strong", { children: tickets.length }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 262,
+            columnNumber: 51
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 262,
+          columnNumber: 9
+        }, this),
+        tickets.map((t) => /* @__PURE__ */ jsxDEV("div", { className: "map-ticket", children: [
+          t.redacted ? t.issue : /* @__PURE__ */ jsxDEV(Link, { to: "/admin/tickets?ticket=" + t._id, children: [
+            t.issue,
+            " ↗"
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 264,
+            columnNumber: 35
+          }, this),
+          !t.redacted && /* @__PURE__ */ jsxDEV("small", { children: t.assignedTo?.name || t.assignedToName || "Unassigned" }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 265,
+            columnNumber: 27
+          }, this),
+          /* @__PURE__ */ jsxDEV("small", { children: [
+            t.status.replaceAll("_", " "),
+            " · ",
+            elapsed(t)
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 266,
+            columnNumber: 11
+          }, this),
+          /* @__PURE__ */ jsxDEV("small", { children: [t.category, t.severity, t.assignedTeam, t.escalated && "Escalated"].filter(Boolean).join(" · ") }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 267,
+            columnNumber: 11
+          }, this),
+          isAdmin && !t.stay && /* @__PURE__ */ jsxDEV("button", { disabled: !!resolving, onClick: () => resolve(t._id), children: "Resolve" }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 268,
+            columnNumber: 34
+          }, this)
+        ] }, t._id, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 263,
+          columnNumber: 29
+        }, this)),
+        /* @__PURE__ */ jsxDEV("div", { className: "room-buttons", children: [
+          /* @__PURE__ */ jsxDEV("button", { onClick: () => setDetails(!details), children: details ? "Overview" : "Details" }, void 0, false, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 271,
+            columnNumber: 11
+          }, this),
+          /* @__PURE__ */ jsxDEV("button", { onClick: () => report(room._id), children: [
+            /* @__PURE__ */ jsxDEV(Ticket, { size: 15 }, void 0, false, {
+              fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+              lineNumber: 272,
+              columnNumber: 52
+            }, this),
+            "Raise ticket"
+          ] }, void 0, true, {
+            fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+            lineNumber: 272,
+            columnNumber: 11
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+          lineNumber: 270,
+          columnNumber: 9
+        }, this)
+      ] }, void 0, true, {
+        fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+        lineNumber: 240,
+        columnNumber: 108
+      }, this)
+    ] }, void 0, true, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 234,
+      columnNumber: 5
+    }, this),
+    /* @__PURE__ */ jsxDEV("dialog", { ref: dialog, "aria-label": "Raise room ticket", onClose: () => report(null), children: reportForm }, void 0, false, {
+      fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+      lineNumber: 276,
+      columnNumber: 5
+    }, this)
+  ] }, void 0, true, {
+    fileName: "C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx",
+    lineNumber: 203,
+    columnNumber: 10
+  }, this);
+}
+_s2(AdminMap, "cTHnE4aSheHFYRRRRvewd85RXTs=", false, function() {
+  return [useAuth, useSearchParams];
+});
+_c6 = AdminMap;
+var _c, _c2, _c3, _c4, _c5, _c6;
+$RefreshReg$(_c, "IconButton");
+$RefreshReg$(_c2, "MapViewport$memo");
+$RefreshReg$(_c3, "MapViewport");
+$RefreshReg$(_c4, "MiniPlan");
+$RefreshReg$(_c5, "PropertyPanel");
+$RefreshReg$(_c6, "AdminMap");
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("C:/Users/Admin/Desktop/hotel-3d-setup/client/src/components/AdminMap.jsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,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RDtBQUFBO0FBQUE7QUFBQTtBQUFBLGlCQUF3RTtBQUFBLGFBRjFFO0FBQUE7QUFBQTtBQUFBO0FBQUEsZUFHQTtBQUFBLFdBakM2RjtBQUFBO0FBQUE7QUFBQTtBQUFBLGFBa0MvRjtBQUFBLFNBeENGO0FBQUE7QUFBQTtBQUFBO0FBQUEsV0F5Q0E7QUFBQSxJQUNBLHVCQUFDLFlBQU8sS0FBSzBFLFFBQVEsY0FBVyxxQkFBb0IsU0FBUyxNQUFNbEIsT0FBTyxJQUFJLEdBQzNFSSx3QkFESDtBQUFBO0FBQUE7QUFBQTtBQUFBLFdBRUE7QUFBQSxPQTNFSztBQUFBO0FBQUE7QUFBQTtBQUFBLFNBNEVQO0FBQ0Y7QUFBQ0MsSUFwSnVCZCxVQUFRO0FBQUEsVUFFMEJ2RyxTQUM1Qm5CLGVBQWU7QUFBQTtBQUFBLE1BSHJCMEg7QUFBUSxJQUFBckYsSUFBQUcsS0FBQW9ELEtBQUFpQixLQUFBWSxLQUFBNkU7QUFBQSxhQUFBakssSUFBQTtBQUFBLGFBQUFHLEtBQUE7QUFBQSxhQUFBb0QsS0FBQTtBQUFBLGFBQUFpQixLQUFBO0FBQUEsYUFBQVksS0FBQTtBQUFBLGFBQUE2RSxLQUFBIiwibmFtZXMiOlsibWVtbyIsInVzZUNhbGxiYWNrIiwidXNlRWZmZWN0IiwidXNlTGF5b3V0RWZmZWN0IiwidXNlTWVtbyIsInVzZVJlZiIsInVzZVN0YXRlIiwiTGluayIsInVzZVNlYXJjaFBhcmFtcyIsIkJveCIsIkJ1aWxkaW5nMiIsIkNoZXZyb25Eb3duIiwiQ2hldnJvbkxlZnQiLCJDaGV2cm9uUmlnaHQiLCJGb2N1cyIsIkhhbmQiLCJMYXllcnMiLCJNYXhpbWl6ZTIiLCJNaW5pbWl6ZTIiLCJNaW51cyIsIk1vdXNlUG9pbnRlcjIiLCJQbHVzIiwiUm90YXRlQ3ciLCJTY2FuIiwiVGFnIiwiVGlja2V0IiwiVW5mb2xkSG9yaXpvbnRhbCIsInVzZUF1dGgiLCJncm91cEJ1aWxkaW5ncyIsInByb3BlcnR5QWxlcnRzIiwicHJvcGVydHlMYXlvdXQiLCJob3RlbExheW91dCIsImNvbXB1dGVBcmVhU3FNZXRlcnMiLCJjb21wdXRlUGVyaW1ldGVyTWV0ZXJzIiwiZm9ybWF0QXJlYSIsImZvcm1hdExlbmd0aCIsImdldFJvb21TdGF0dXNNZXRhIiwiZ2V0V2FsbHMiLCJST09NX1NUQVRVU19PUFRJT05TIiwibWFwTW90aW9uIiwiSWNvbkJ1dHRvbiIsImljb24iLCJJY29uIiwibGFiZWwiLCJwcm9wcyIsIl9jIiwiTWFwVmlld3BvcnQiLCJfcyIsIl9jMiIsImxheW91dCIsImFjdGl2ZUlkIiwic2VsZWN0IiwiYWxlcnRzIiwicGxhbiIsImZsb29yIiwic3BhY2VkIiwic2V0U3BhY2VkIiwiY2FudmFzIiwiY29udHJvbHMiLCJ0YWdzIiwiTWFwIiwiZmFsbGJhY2siLCJzZXRGYWxsYmFjayIsInNob3dMYWJlbHMiLCJzZXRTaG93TGFiZWxzIiwicGFuIiwic2V0UGFuIiwicHJldmlvdXNGbG9vciIsImFjdGlvbiIsImN1cnJlbnQiLCJjb250cm9sbGVyIiwiaWQiLCJkaXNwb3NlIiwidXBkYXRlIiwicmVzZXQiLCJzdGFja2VkIiwiZSIsInByZXZlbnREZWZhdWx0Iiwib3ZlcnZpZXciLCJyb29tcyIsIm1hcCIsInJvb20iLCJnZXQiLCJfaWQiLCJsZW5ndGgiLCJjb3VudCIsInN0YXR1cyIsImVsIiwic2V0IiwiZGVsZXRlIiwibmFtZSIsInN1bW1hcnlUeXBlIiwicGx1cmFsIiwicm9vbUNvdW50IiwiYmFja2dyb3VuZCIsImNvbG9yIiwiem9vbSIsInJvdGF0ZSIsIk1hdGgiLCJQSSIsIl9jMyIsIk1pbmlQbGFuIiwieCIsInkiLCJ3aWR0aCIsImhlaWdodCIsImJveCIsImpvaW4iLCJwb2ludHMiLCJwIiwiYW1lbml0aWVzIiwiYSIsImkiLCJ3IiwiZCIsInR5cGUiLCJyb3RhdGlvbiIsIl9jNCIsIm4iLCJ3b3JkIiwiUHJvcGVydHlQYW5lbCIsImJ1aWxkaW5nIiwibGlzdCIsImluc3BlY3QiLCJjYW5CdWlsZFN0cnVjdHVyZSIsInNvcnQiLCJiIiwiYmxvY2siLCJzdG9yaWVzIiwiX2M1IiwiQWRtaW5NYXAiLCJkYXNoYm9hcmQiLCJidWlsZGluZ3MiLCJjb25uZWN0ZWQiLCJlcnJvciIsImxvYWRpbmciLCJyZWxvYWQiLCJjaGFuZ2VTdGF0dXMiLCJ1cGRhdGluZyIsInJlcG9ydCIsInJlc29sdmUiLCJyZXNvbHZpbmciLCJlbGFwc2VkIiwicmVwb3J0Rm9ybSIsIl9zMiIsImNhblVwZGF0ZVN0YXR1cyIsImlzQWRtaW4iLCJwYXJhbXMiLCJzZXRQYXJhbXMiLCJsaW5rZWRSb29tIiwiZmluZCIsInIiLCJzZXRQbGFuIiwiZXhwYW5kZWQiLCJzZXRFeHBhbmRlZCIsImRldGFpbHMiLCJzZXREZXRhaWxzIiwiZGlhbG9nIiwicmVwb3J0aW5nIiwiQm9vbGVhbiIsInNob3dNb2RhbCIsImNsb3NlIiwiZ3JvdXBzIiwiYnVpbGRpbmdJZCIsImZsb29ycyIsImYiLCJyZXF1ZXN0ZWQiLCJpbmNsdWRlcyIsIk51bWJlciIsIm1hcmtlcnMiLCJraW5kIiwidGlja2V0cyIsImVzY2FwZSIsImtleSIsIm9wZW4iLCJ3aW5kb3ciLCJhZGRFdmVudExpc3RlbmVyIiwicmVtb3ZlRXZlbnRMaXN0ZW5lciIsIm5hdmlnYXRlTWFwIiwibGV2ZWwiLCJuZXh0IiwiVVJMU2VhcmNoUGFyYW1zIiwiU3RyaW5nIiwicmVwbGFjZSIsInNsaWNlIiwicmVkdWNlIiwiZmlsdGVyIiwidG90YWwiLCJzY2hlbWF0aWMiLCJ0YXJnZXQiLCJ2YWx1ZSIsImluZGV4T2YiLCJvdXRsaW5lIiwibyIsIndhbGxIZWlnaHQiLCJyZXBsYWNlQWxsIiwidCIsInJlZGFjdGVkIiwiaXNzdWUiLCJhc3NpZ25lZFRvIiwiYXNzaWduZWRUb05hbWUiLCJjYXRlZ29yeSIsInNldmVyaXR5IiwiYXNzaWduZWRUZWFtIiwiZXNjYWxhdGVkIiwic3RheSIsIl9jNiJdLCJpZ25vcmVMaXN0IjpbXSwic291cmNlcyI6WyJBZG1pbk1hcC5qc3giXSwic291cmNlc0NvbnRlbnQiOlsiaW1wb3J0IHsgbWVtbywgdXNlQ2FsbGJhY2ssIHVzZUVmZmVjdCwgdXNlTGF5b3V0RWZmZWN0LCB1c2VNZW1vLCB1c2VSZWYsIHVzZVN0YXRlIH0gZnJvbSBcInJlYWN0XCI7XG5pbXBvcnQgeyBMaW5rLCB1c2VTZWFyY2hQYXJhbXMgfSBmcm9tIFwicmVhY3Qtcm91dGVyLWRvbVwiO1xuaW1wb3J0IHtcbiAgQm94LCBCdWlsZGluZzIsIENoZXZyb25Eb3duLCBDaGV2cm9uTGVmdCwgQ2hldnJvblJpZ2h0LCBGb2N1cywgSGFuZCwgTGF5ZXJzLCBNYXhpbWl6ZTIsIE1pbmltaXplMixcbiAgTWludXMsIE1vdXNlUG9pbnRlcjIsIFBsdXMsIFJvdGF0ZUN3LCBTY2FuLCBUYWcsIFRpY2tldCwgVW5mb2xkSG9yaXpvbnRhbCxcbn0gZnJvbSBcImx1Y2lkZS1yZWFjdFwiO1xuaW1wb3J0IHsgdXNlQXV0aCB9IGZyb20gXCIuLi91dGlscy9hdXRoLmpzeFwiO1xuaW1wb3J0IHsgZ3JvdXBCdWlsZGluZ3MsIHByb3BlcnR5QWxlcnRzLCBwcm9wZXJ0eUxheW91dCB9IGZyb20gXCIuLi91dGlscy9wcm9wZXJ0eUxheW91dC5qc1wiO1xuaW1wb3J0IHsgaG90ZWxMYXlvdXQgfSBmcm9tIFwiLi4vdXRpbHMvZmxvb3JMYXlvdXQuanNcIjtcbmltcG9ydCB7XG4gIGNvbXB1dGVBcmVhU3FNZXRlcnMsIGNvbXB1dGVQZXJpbWV0ZXJNZXRlcnMsIGZvcm1hdEFyZWEsIGZvcm1hdExlbmd0aCxcbiAgZ2V0Um9vbVN0YXR1c01ldGEsIGdldFdhbGxzLCBST09NX1NUQVRVU19PUFRJT05TLFxufSBmcm9tIFwiLi4vdXRpbHMvcm9vbUdlb21ldHJ5LmpzXCI7XG5pbXBvcnQgeyBtYXBNb3Rpb24gfSBmcm9tIFwiLi9tYXBNb3Rpb24uanNcIjtcblxuZnVuY3Rpb24gSWNvbkJ1dHRvbih7IGljb246IEljb24sIGxhYmVsLCAuLi5wcm9wcyB9KSB7XG4gIHJldHVybiA8YnV0dG9uIHR5cGU9XCJidXR0b25cIiB0aXRsZT17bGFiZWx9IGFyaWEtbGFiZWw9e2xhYmVsfSB7Li4ucHJvcHN9PjxJY29uIHNpemU9ezE4fS8+PC9idXR0b24+O1xufVxuXG5jb25zdCBNYXBWaWV3cG9ydCA9IG1lbW8oZnVuY3Rpb24gTWFwVmlld3BvcnQoeyBsYXlvdXQsIGFjdGl2ZUlkLCBzZWxlY3QsIGFsZXJ0cywgcGxhbiwgZmxvb3IsIHNwYWNlZCwgc2V0U3BhY2VkIH0pIHtcbiAgY29uc3QgY2FudmFzPXVzZVJlZihudWxsKTtcbiAgY29uc3QgY29udHJvbHM9dXNlUmVmKG51bGwpO1xuICBjb25zdCB0YWdzPXVzZVJlZihuZXcgTWFwKCkpO1xuICBjb25zdCBbZmFsbGJhY2ssc2V0RmFsbGJhY2tdPXVzZVN0YXRlKGZhbHNlKTtcbiAgY29uc3QgW3Nob3dMYWJlbHMsc2V0U2hvd0xhYmVsc109dXNlU3RhdGUodHJ1ZSk7XG4gIGNvbnN0IFtwYW4sc2V0UGFuXT11c2VTdGF0ZShmYWxzZSk7XG4gIGNvbnN0IHByZXZpb3VzRmxvb3I9dXNlUmVmKGZsb29yKTtcbiAgY29uc3QgYWN0aW9uPXVzZVJlZihzZWxlY3QpO1xuICB1c2VMYXlvdXRFZmZlY3QoKCk9PnsgYWN0aW9uLmN1cnJlbnQ9c2VsZWN0OyB9LFtzZWxlY3RdKTtcbiAgdXNlTGF5b3V0RWZmZWN0KCgpPT57XG4gICAgY29uc3QgY29udHJvbGxlcj1tYXBNb3Rpb24oY2FudmFzLmN1cnJlbnQsdGFncy5jdXJyZW50LHBsYW4sZmFsbGJhY2ssKCk9PnNldEZhbGxiYWNrKHRydWUpLGlkPT5hY3Rpb24uY3VycmVudChpZCkpO1xuICAgIGNvbnRyb2xzLmN1cnJlbnQ9Y29udHJvbGxlcjtcbiAgICByZXR1cm4gKCk9PmNvbnRyb2xsZXI/LmRpc3Bvc2UoKTtcbiAgfSxbcGxhbixmYWxsYmFja10pO1xuICB1c2VMYXlvdXRFZmZlY3QoKCk9PntcbiAgICBjb25zdCBjb250cm9sbGVyPWNvbnRyb2xzLmN1cnJlbnQ7XG4gICAgY29udHJvbGxlcj8udXBkYXRlKGxheW91dCxhY3RpdmVJZCxhbGVydHMpO1xuICAgIGNvbnRyb2xsZXI/LnBhbihwYW4pO1xuICAgIGlmKHByZXZpb3VzRmxvb3IuY3VycmVudCE9PWZsb29yKSBjb250cm9sbGVyPy5yZXNldCh0cnVlKTtcbiAgICBwcmV2aW91c0Zsb29yLmN1cnJlbnQ9Zmxvb3I7XG4gIH0sW2xheW91dCxhY3RpdmVJZCxhbGVydHMsc2hvd0xhYmVscyxwYW4sZmFsbGJhY2sscGxhbixzZWxlY3QsZmxvb3JdKTtcbiAgcmV0dXJuIDxkaXYgY2xhc3NOYW1lPXtsYXlvdXQuc3RhY2tlZCA/IFwiZ2xhc3Mtdmlld3BvcnQgc3RhY2tlZFwiIDogXCJnbGFzcy12aWV3cG9ydFwifT5cbiAgICA8ZGl2IGNsYXNzTmFtZT1cIm1hcC1ncmlkXCIgYXJpYS1oaWRkZW49XCJ0cnVlXCI+PGRpdi8+PC9kaXY+XG4gICAgPGNhbnZhcyBrZXk9e3BsYW4/XCJwbGFuXCI6ZmFsbGJhY2s/XCJjYW52YXNcIjpcImdwdVwifSByZWY9e2NhbnZhc30gdGFiSW5kZXg9ezB9XG4gICAgICBhcmlhLWxhYmVsPVwiSG90ZWwgbWFwLiBBcnJvdyBrZXlzIG1vdmUgdGhlIGNhbWVyYSwgcGx1cyBhbmQgbWludXMgem9vbSwgSG9tZSByZXNldHMgdGhlIHZpZXcuXCJcbiAgICAgIG9uQ29udGV4dE1lbnU9e2U9PmUucHJldmVudERlZmF1bHQoKX0vPlxuICAgIHtsYXlvdXQub3ZlcnZpZXcgJiYgbGF5b3V0LnJvb21zLm1hcChyb29tPT5hbGVydHMuZ2V0KHJvb20uX2lkKT8ubGVuZ3RoID4gMCAmJlxuICAgICAgPGRpdiBrZXk9e3Jvb20uX2lkfSBjbGFzc05hbWU9XCJwcm9wZXJ0eS1wdWxzZVwiIGRhdGEtYmxvY2s9e3Jvb20uX2lkfSBhcmlhLWhpZGRlbj1cInRydWVcIi8+KX1cbiAgICB7bGF5b3V0LnJvb21zLm1hcChyb29tPT57XG4gICAgICBjb25zdCBjb3VudD1hbGVydHMuZ2V0KHJvb20uX2lkKT8ubGVuZ3RoIHx8IDA7XG4gICAgICBpZighc2hvd0xhYmVscyAmJiAhY291bnQpIHJldHVybiBudWxsO1xuICAgICAgY29uc3Qgc3RhdHVzPWdldFJvb21TdGF0dXNNZXRhKHJvb20uc3RhdHVzKTtcbiAgICAgIHJldHVybiA8YnV0dG9uIGtleT17cm9vbS5faWR9IGNsYXNzTmFtZT17XCJtYXAtdGFnXCIgKyAoY291bnQgPyBcIiBoYXMtdGlja2V0XCIgOiBcIlwiKX0gZGF0YS1yb29tPXtyb29tLl9pZH0gYXJpYS1wcmVzc2VkPXtyb29tLl9pZD09PWFjdGl2ZUlkfVxuICAgICAgICByZWY9e2VsPT57IGlmKGVsKSB0YWdzLmN1cnJlbnQuc2V0KHJvb20uX2lkLGVsKTsgZWxzZSB0YWdzLmN1cnJlbnQuZGVsZXRlKHJvb20uX2lkKTsgfX1cbiAgICAgICAgdGl0bGU9e3Jvb20ubmFtZStcIiDCtyBcIisocm9vbS5zdW1tYXJ5VHlwZSA/IHBsdXJhbChyb29tLnJvb21Db3VudCxcInJvb21cIikgOiBzdGF0dXMubGFiZWwpfSBvbkNsaWNrPXsoKT0+c2VsZWN0KHJvb20uX2lkKX0+XG4gICAgICAgIDxpIHN0eWxlPXt7YmFja2dyb3VuZDpjb3VudCA/IFwiI2ZmNTA2MVwiIDogcm9vbS5zdW1tYXJ5VHlwZSA/IFwiIzY5ZWNjYlwiIDogc3RhdHVzLmNvbG9yfX0vPntmbG9vcj09PVwiYWxsXCIgJiYgPHNtYWxsPkZ7cm9vbS5mbG9vcn08L3NtYWxsPn1cbiAgICAgICAgPHNwYW4+e3Jvb20ubmFtZX08L3NwYW4+e2NvdW50PjAgJiYgPGI+e2NvdW50fTwvYj59XG4gICAgICA8L2J1dHRvbj47XG4gICAgfSl9XG4gICAgPGRpdiBjbGFzc05hbWU9XCJtYXAtdG9vbHNcIj5cbiAgICAgIDxJY29uQnV0dG9uIGxhYmVsPVwiWm9vbSBpblwiIGljb249e1BsdXN9IG9uQ2xpY2s9eygpPT5jb250cm9scy5jdXJyZW50Lnpvb20oMS4yMil9Lz5cbiAgICAgIDxJY29uQnV0dG9uIGxhYmVsPVwiWm9vbSBvdXRcIiBpY29uPXtNaW51c30gb25DbGljaz17KCk9PmNvbnRyb2xzLmN1cnJlbnQuem9vbSgxLzEuMjIpfS8+XG4gICAgICA8SWNvbkJ1dHRvbiBsYWJlbD1cIlJlc2V0IHZpZXdcIiBpY29uPXtGb2N1c30gb25DbGljaz17KCk9PmNvbnRyb2xzLmN1cnJlbnQucmVzZXQoKX0vPlxuICAgICAgeyFwbGFuICYmIDxJY29uQnV0dG9uIGxhYmVsPVwiUGFuIGluc3RlYWQgb2Ygb3JiaXRcIiBpY29uPXtIYW5kfSBhcmlhLXByZXNzZWQ9e3Bhbn0gb25DbGljaz17KCk9PnNldFBhbighcGFuKX0vPn1cbiAgICAgIHshcGxhbiAmJiA8SWNvbkJ1dHRvbiBsYWJlbD1cIlJvdGF0ZSA0NcKwXCIgaWNvbj17Um90YXRlQ3d9IG9uQ2xpY2s9eygpPT5jb250cm9scy5jdXJyZW50LnJvdGF0ZShNYXRoLlBJLzQpfS8+fVxuICAgICAgeyFwbGFuICYmICFsYXlvdXQub3ZlcnZpZXcgJiYgbGF5b3V0LnJvb21zLmxlbmd0aD4xICYmIDxJY29uQnV0dG9uIGxhYmVsPVwiU3BhY2Ugcm9vbXMgYXBhcnRcIiBpY29uPXtVbmZvbGRIb3Jpem9udGFsfVxuICAgICAgICBhcmlhLXByZXNzZWQ9e3NwYWNlZH0gb25DbGljaz17KCk9PnNldFNwYWNlZCghc3BhY2VkKX0vPn1cbiAgICAgIDxJY29uQnV0dG9uIGxhYmVsPVwiTWFwIGxhYmVsc1wiIGljb249e1RhZ30gYXJpYS1wcmVzc2VkPXtzaG93TGFiZWxzfSBvbkNsaWNrPXsoKT0+c2V0U2hvd0xhYmVscyghc2hvd0xhYmVscyl9Lz5cbiAgICA8L2Rpdj5cbiAgICA8c21hbGwgY2xhc3NOYW1lPVwibWFwLWhpbnRcIj48TW91c2VQb2ludGVyMiBzaXplPXsxM30vPiB7cGxhbiB8fCBwYW4gPyBcIkRyYWcgdG8gcGFuXCIgOiBcIkRyYWcgdG8gb3JiaXQgwrcgU2hpZnQgKyBkcmFnIHRvIHBhblwifSDCtyBDbGljayB0aGVuIHNjcm9sbCB0byB6b29tPC9zbWFsbD5cbiAgPC9kaXY+O1xufSk7XG5cbmZ1bmN0aW9uIE1pbmlQbGFuKHsgbGF5b3V0LCBhY3RpdmVJZCwgc2VsZWN0IH0pIHtcbiAgY29uc3Qge3gseSx3aWR0aCxoZWlnaHR9ID0gbGF5b3V0LmJveDtcbiAgcmV0dXJuIDxzdmcgY2xhc3NOYW1lPVwibWluaS1wbGFuXCIgdmlld0JveD17W3gtLjMseS0uMyx3aWR0aCsuNixoZWlnaHQrLjZdLmpvaW4oXCIgXCIpfSBhcmlhLWxhYmVsPVwiRmxvb3Igb3V0bGluZVwiPlxuICAgIHtsYXlvdXQucm9vbXMubWFwKHJvb20gPT4gPGcga2V5PXtyb29tLl9pZH0gb25DbGljaz17KCkgPT4gc2VsZWN0KHJvb20uX2lkKX0+XG4gICAgICA8dGl0bGU+e3Jvb20ubmFtZX08L3RpdGxlPlxuICAgICAgPHBvbHlnb24gcG9pbnRzPXtyb29tLnBvaW50cy5tYXAocCA9PiBwLngrXCIsXCIrcC55KS5qb2luKFwiIFwiKX0gdmVjdG9yRWZmZWN0PVwibm9uLXNjYWxpbmctc3Ryb2tlXCJcbiAgICAgICAgZmlsbD17cm9vbS5faWQ9PT1hY3RpdmVJZCA/IFwiIzIxNTk0YlwiIDogXCIjMjUyYjJkXCJ9IHN0cm9rZT17cm9vbS5faWQ9PT1hY3RpdmVJZCA/IFwiIzcxZmZkMFwiIDogXCIjYjViZmMwXCJ9Lz5cbiAgICAgIHtyb29tLmFtZW5pdGllcz8ubWFwKChhLGkpID0+IHtcbiAgICAgICAgY29uc3QgW3csZF0gPSBhLnR5cGU9PT1cImJlZFwiID8gWzEuNiwyXSA6IGEudHlwZT09PVwiVFZcIiB8fCBhLnR5cGU9PT1cIkFDXCIgPyBbMSwuMjRdIDogWy41NSwuNTVdO1xuICAgICAgICByZXR1cm4gPHJlY3Qga2V5PXtpfSB4PXthLngtdy8yfSB5PXthLnktZC8yfSB3aWR0aD17d30gaGVpZ2h0PXtkfSByeD1cIi4wNlwiIGZpbGw9XCJub25lXCIgc3Ryb2tlV2lkdGg9XCIuNzVcIlxuICAgICAgICAgIHN0cm9rZT1cIiNkZmZmZWVhYlwiIHZlY3RvckVmZmVjdD1cIm5vbi1zY2FsaW5nLXN0cm9rZVwiIHRyYW5zZm9ybT17YHJvdGF0ZSgke2Eucm90YXRpb24gfHwgMH0gJHthLnh9ICR7YS55fSlgfS8+O1xuICAgICAgfSl9XG4gICAgPC9nPil9XG4gIDwvc3ZnPjtcbn1cblxuY29uc3QgcGx1cmFsID0gKG4sd29yZCkgPT4gbitcIiBcIit3b3JkKyhuPT09MSA/IFwiXCIgOiBcInNcIik7XG5cbmZ1bmN0aW9uIFByb3BlcnR5UGFuZWwoeyBidWlsZGluZywgbGlzdCwgYWxlcnRzLCBpbnNwZWN0LCBjYW5CdWlsZFN0cnVjdHVyZSB9KSB7XG4gIHJldHVybiA8YXNpZGUgY2xhc3NOYW1lPVwicm9vbS1wYW5lbCBwcm9wZXJ0eS1wYW5lbFwiPlxuICAgIDxoMj57YnVpbGRpbmcgPyBidWlsZGluZy5uYW1lIDogXCJCdWlsZGluZ3NcIn08L2gyPlxuICAgIDxzbWFsbD57YnVpbGRpbmcgPyBcIlNlbGVjdCBhIGZsb29yIHRvIHZpZXcgcm9vbXNcIiA6IFwiU2VsZWN0IGEgYnVpbGRpbmcgdG8gdmlldyBmbG9vcnNcIn08L3NtYWxsPlxuICAgIDxkaXY+XG4gICAgICB7Wy4uLmxpc3RdLnNvcnQoKGEsYikgPT4gYnVpbGRpbmcgPyBiLmZsb29yLWEuZmxvb3IgOiAwKS5tYXAoYmxvY2sgPT4ge1xuICAgICAgICBjb25zdCBjb3VudCA9IGFsZXJ0cy5nZXQoYmxvY2suX2lkKT8ubGVuZ3RoIHx8IDA7XG4gICAgICAgIHJldHVybiA8YnV0dG9uIHR5cGU9XCJidXR0b25cIiBrZXk9e2Jsb2NrLl9pZH0gb25DbGljaz17KCk9Pmluc3BlY3QoYmxvY2suX2lkKX0+XG4gICAgICAgICAge2J1aWxkaW5nID8gPExheWVycyBzaXplPXsxOH0vPiA6IDxCdWlsZGluZzIgc2l6ZT17MTh9Lz59XG4gICAgICAgICAgPHNwYW4+PHN0cm9uZz57YmxvY2submFtZX08L3N0cm9uZz5cbiAgICAgICAgICAgIDxzbWFsbD57IWJ1aWxkaW5nICYmIHBsdXJhbChibG9jay5zdG9yaWVzLFwiZmxvb3JcIikrXCIgwrcgXCJ9e3BsdXJhbChibG9jay5yb29tQ291bnQsXCJyb29tXCIpfTwvc21hbGw+XG4gICAgICAgICAgICB7Y291bnQgPiAwICYmIDxlbT57cGx1cmFsKGNvdW50LFwib3BlbiB0aWNrZXRcIil9PC9lbT59XG4gICAgICAgICAgPC9zcGFuPlxuICAgICAgICAgIDxDaGV2cm9uUmlnaHQgc2l6ZT17MTV9Lz5cbiAgICAgICAgPC9idXR0b24+O1xuICAgICAgfSl9XG4gICAgPC9kaXY+XG4gICAge2NhbkJ1aWxkU3RydWN0dXJlICYmIDxMaW5rIHRvPVwiL3N1cGVyLWFkbWluL2hvdGVsLWJ1aWxkZXI/dGFiPWJ1aWxkaW5nc1wiPk1hbmFnZSBidWlsZGluZ3M8L0xpbms+fVxuICA8L2FzaWRlPjtcbn1cblxuZXhwb3J0IGRlZmF1bHQgZnVuY3Rpb24gQWRtaW5NYXAoeyBkYXNoYm9hcmQsIGJ1aWxkaW5ncywgcm9vbXMsIGFsZXJ0cywgY29ubmVjdGVkLCBlcnJvciwgbG9hZGluZywgcmVsb2FkLCBhY3RpdmVJZCwgc2VsZWN0LFxuICBjaGFuZ2VTdGF0dXMsIHVwZGF0aW5nLCByZXBvcnQsIHJlc29sdmUsIHJlc29sdmluZywgZWxhcHNlZCwgcmVwb3J0Rm9ybSB9KSB7XG4gIGNvbnN0IHsgY2FuVXBkYXRlU3RhdHVzLCBpc0FkbWluLCBjYW5CdWlsZFN0cnVjdHVyZSB9ID0gdXNlQXV0aCgpO1xuICBjb25zdCBbcGFyYW1zLCBzZXRQYXJhbXNdID0gdXNlU2VhcmNoUGFyYW1zKCk7XG4gIGNvbnN0IGxpbmtlZFJvb20gPSByb29tcy5maW5kKHIgPT4gci5faWQgPT09IHBhcmFtcy5nZXQoXCJyb29tSWRcIikpO1xuXG4gIGNvbnN0IFtwbGFuLCBzZXRQbGFuXSA9IHVzZVN0YXRlKGZhbHNlKTtcbiAgY29uc3QgW3NwYWNlZCwgc2V0U3BhY2VkXSA9IHVzZVN0YXRlKHRydWUpO1xuICBjb25zdCBbZXhwYW5kZWQsIHNldEV4cGFuZGVkXSA9IHVzZVN0YXRlKGZhbHNlKTtcbiAgY29uc3QgW2RldGFpbHMsIHNldERldGFpbHNdID0gdXNlU3RhdGUoZmFsc2UpO1xuICBjb25zdCBkaWFsb2cgPSB1c2VSZWYobnVsbCk7XG4gIGNvbnN0IHJlcG9ydGluZyA9IEJvb2xlYW4ocmVwb3J0Rm9ybSk7XG4gIHVzZUVmZmVjdCgoKSA9PiB7XG4gICAgaWYgKHJlcG9ydGluZykgZGlhbG9nLmN1cnJlbnQ/LnNob3dNb2RhbCgpO1xuICAgIGVsc2UgZGlhbG9nLmN1cnJlbnQ/LmNsb3NlKCk7XG4gIH0sIFtyZXBvcnRpbmcsIGVycm9yLCBsb2FkaW5nXSk7XG4gIGNvbnN0IGdyb3VwcyA9IHVzZU1lbW8oKCkgPT4gZ3JvdXBCdWlsZGluZ3MoYnVpbGRpbmdzLHJvb21zKSxbYnVpbGRpbmdzLHJvb21zXSk7XG4gIGNvbnN0IGJ1aWxkaW5nSWQgPSBsaW5rZWRSb29tID8gbGlua2VkUm9vbS5idWlsZGluZ0lkIHx8IFwibWFpblwiIDogcGFyYW1zLmdldChcImJ1aWxkaW5nXCIpO1xuICBjb25zdCBidWlsZGluZyA9IGdyb3Vwcy5maW5kKGIgPT4gYi5faWQgPT09IGJ1aWxkaW5nSWQpO1xuICBjb25zdCBmbG9vcnMgPSB1c2VNZW1vKCgpID0+IGJ1aWxkaW5nPy5mbG9vcnMubWFwKGY9PmYuZmxvb3IpIHx8IFtdLFtidWlsZGluZ10pO1xuICBjb25zdCByZXF1ZXN0ZWQgPSBsaW5rZWRSb29tPy5mbG9vciA/PyBwYXJhbXMuZ2V0KFwiZmxvb3JcIik7XG4gIGNvbnN0IGZsb29yID0gcmVxdWVzdGVkPT09XCJhbGxcIiAmJiBmbG9vcnMubGVuZ3RoID8gXCJhbGxcIiA6XG4gICAgcmVxdWVzdGVkICE9IG51bGwgJiYgZmxvb3JzLmluY2x1ZGVzKE51bWJlcihyZXF1ZXN0ZWQpKSA/IE51bWJlcihyZXF1ZXN0ZWQpIDogbnVsbDtcbiAgY29uc3Qgb3ZlcnZpZXcgPSBmbG9vciA9PT0gbnVsbDtcbiAgY29uc3QgbGF5b3V0ID0gdXNlTWVtbygoKSA9PiBvdmVydmlldyA/IHByb3BlcnR5TGF5b3V0KGdyb3VwcyxidWlsZGluZylcbiAgICA6IGhvdGVsTGF5b3V0KGJ1aWxkaW5nLnJvb21zLGZsb29ycyxmbG9vcixzcGFjZWQscGxhbiksW2dyb3VwcyxidWlsZGluZyxvdmVydmlldyxmbG9vcnMsZmxvb3Isc3BhY2VkLHBsYW5dKTtcbiAgY29uc3QgbWFya2VycyA9IHVzZU1lbW8oKCkgPT4gcHJvcGVydHlBbGVydHMobGF5b3V0LGFsZXJ0cyksW2xheW91dCxhbGVydHNdKTtcbiAgY29uc3QgbGlzdCA9IGxheW91dD8ucm9vbXMgfHwgW107XG4gIGNvbnN0IHJvb20gPSBvdmVydmlldyA/IG51bGwgOiBsaXN0LmZpbmQociA9PiByLl9pZCA9PT0gKGxpbmtlZFJvb20/Ll9pZCB8fCBhY3RpdmVJZCkpXG4gICAgfHwgbGlzdC5maW5kKHIgPT4gbWFya2Vycy5nZXQoci5faWQpPy5sZW5ndGgpIHx8IGxpc3QuZmluZChyID0+IHIua2luZCAhPT0gXCJjb3JyaWRvclwiKSB8fCBsaXN0WzBdO1xuICBjb25zdCB0aWNrZXRzID0gYWxlcnRzLmdldChyb29tPy5faWQpIHx8IFtdO1xuICB1c2VFZmZlY3QoKCkgPT4ge1xuICAgIGlmIChyb29tICYmIHJvb20uX2lkICE9PSBhY3RpdmVJZCkgc2VsZWN0KHJvb20uX2lkKTtcbiAgfSwgW3Jvb20sYWN0aXZlSWQsc2VsZWN0XSk7XG4gIHVzZUVmZmVjdCgoKSA9PiB7XG4gICAgaWYgKCFleHBhbmRlZCkgcmV0dXJuO1xuICAgIGZ1bmN0aW9uIGVzY2FwZShlKSB7IGlmIChlLmtleSA9PT0gXCJFc2NhcGVcIiAmJiAhZGlhbG9nLmN1cnJlbnQ/Lm9wZW4pIHNldEV4cGFuZGVkKGZhbHNlKTsgfVxuICAgIHdpbmRvdy5hZGRFdmVudExpc3RlbmVyKFwia2V5ZG93blwiLGVzY2FwZSk7XG4gICAgcmV0dXJuICgpID0+IHdpbmRvdy5yZW1vdmVFdmVudExpc3RlbmVyKFwia2V5ZG93blwiLGVzY2FwZSk7XG4gIH0sIFtleHBhbmRlZF0pO1xuICBjb25zdCBuYXZpZ2F0ZU1hcCA9IHVzZUNhbGxiYWNrKChpZCwgbGV2ZWw9bnVsbCkgPT4ge1xuICAgIGNvbnN0IG5leHQgPSBuZXcgVVJMU2VhcmNoUGFyYW1zKHBhcmFtcyk7XG4gICAgbmV4dC5kZWxldGUoXCJyb29tSWRcIik7XG4gICAgaWYgKGlkKSBuZXh0LnNldChcImJ1aWxkaW5nXCIsaWQpOyBlbHNlIG5leHQuZGVsZXRlKFwiYnVpbGRpbmdcIik7XG4gICAgaWYgKGxldmVsICE9IG51bGwpIG5leHQuc2V0KFwiZmxvb3JcIixTdHJpbmcobGV2ZWwpKTsgZWxzZSBuZXh0LmRlbGV0ZShcImZsb29yXCIpO1xuICAgIHNldFBhcmFtcyhuZXh0KTtcbiAgICBzZWxlY3QobnVsbCk7XG4gICAgc2V0RGV0YWlscyhmYWxzZSk7XG4gICAgc2V0UGxhbihmYWxzZSk7XG4gIH0sW3BhcmFtcyxzZXRQYXJhbXMsc2VsZWN0XSk7XG4gIGNvbnN0IGluc3BlY3QgPSB1c2VDYWxsYmFjayhpZCA9PiB7XG4gICAgaWYgKCFvdmVydmlldykge1xuICAgICAgaWYgKGxpbmtlZFJvb20pIHtcbiAgICAgICAgY29uc3QgbmV4dCA9IG5ldyBVUkxTZWFyY2hQYXJhbXMocGFyYW1zKTtcbiAgICAgICAgbmV4dC5zZXQoXCJyb29tSWRcIixpZCk7XG4gICAgICAgIHNldFBhcmFtcyhuZXh0LHtyZXBsYWNlOnRydWV9KTtcbiAgICAgIH1cbiAgICAgIHNlbGVjdChpZCk7XG4gICAgICBzZXREZXRhaWxzKGZhbHNlKTtcbiAgICB9IGVsc2UgaWYgKGJ1aWxkaW5nKSBuYXZpZ2F0ZU1hcChidWlsZGluZy5faWQsaWQuc2xpY2UoXCJmbG9vcjpcIi5sZW5ndGgpKTtcbiAgICBlbHNlIG5hdmlnYXRlTWFwKGlkKTtcbiAgfSxbb3ZlcnZpZXcsbGlua2VkUm9vbSxwYXJhbXMsc2V0UGFyYW1zLGJ1aWxkaW5nLG5hdmlnYXRlTWFwLHNlbGVjdF0pO1xuXG4gIGlmIChsb2FkaW5nIHx8IGVycm9yKSByZXR1cm4gPGRpdiBjbGFzc05hbWU9XCJob3RlbC1tYXAgbWFwLW1lc3NhZ2VcIiByb2xlPVwic3RhdHVzXCI+XG4gICAge2Vycm9yIHx8IFwiTG9hZGluZyBob3RlbCBtYXDigKZcIn1cbiAgICB7ZXJyb3IgJiYgPGJ1dHRvbiBvbkNsaWNrPXtyZWxvYWR9PlJldHJ5PC9idXR0b24+fVxuICA8L2Rpdj47XG5cbiAgY29uc3Qgc3RhdHVzID0gZ2V0Um9vbVN0YXR1c01ldGEocm9vbT8uc3RhdHVzKTtcbiAgY29uc3QgY291bnQgPSBvdmVydmlldyA/IGxpc3QucmVkdWNlKChuLGIpPT5uK2Iucm9vbUNvdW50LDApIDogbGlzdC5maWx0ZXIociA9PiByLmtpbmQgIT09IFwiY29ycmlkb3JcIikubGVuZ3RoO1xuICBjb25zdCB0b3RhbCA9IGxpc3QucmVkdWNlKChuLGIpPT5uKyhtYXJrZXJzLmdldChiLl9pZCk/Lmxlbmd0aCB8fCAwKSwwKTtcbiAgcmV0dXJuIDxzZWN0aW9uIGNsYXNzTmFtZT17YGhvdGVsLW1hcCAke2Rhc2hib2FyZCA/IFwiXCIgOiBcIm1hcC1wYWdlXCJ9ICR7ZXhwYW5kZWQgPyBcImV4cGFuZGVkXCIgOiBcIlwifWB9IGFyaWEtbGFiZWw9XCJMaXZlIGhvdGVsIG1hcFwiPlxuICAgIDxkaXYgY2xhc3NOYW1lPVwibWFwLWhlYWRcIj5cbiAgICAgIDxkaXY+XG4gICAgICAgIDxoMT57ZGFzaGJvYXJkID8gXCJIb3RlbCBvdmVydmlld1wiIDogXCJMaXZlIGhvdGVsIG1hcFwifTxzbWFsbCBjbGFzc05hbWU9e2Nvbm5lY3RlZCA/IFwib25saW5lXCIgOiBcIlwifT57Y29ubmVjdGVkID8gXCJMaXZlXCIgOiBcIk9mZmxpbmVcIn08L3NtYWxsPjwvaDE+XG4gICAgICAgIDxwPntwbHVyYWwoY291bnQsXCJyb29tXCIpfSDCtyB7b3ZlcnZpZXcgPyBwbHVyYWwobGlzdC5sZW5ndGgsYnVpbGRpbmcgPyBcImZsb29yXCIgOiBcImJ1aWxkaW5nXCIpXG4gICAgICAgICAgOiBmbG9vcj09PVwiYWxsXCIgPyBwbHVyYWwoZmxvb3JzLmxlbmd0aCxcImZsb29yXCIpIDogXCJGbG9vciBcIitmbG9vcn1cbiAgICAgICAgICB7dG90YWwgPiAwICYmIDxzdHJvbmcgY2xhc3NOYW1lPVwibWFwLWFsZXJ0LXRvdGFsXCI+IMK3IHtwbHVyYWwodG90YWwsXCJvcGVuIHRpY2tldFwiKX08L3N0cm9uZz59XG4gICAgICAgICAgeyFvdmVydmlldyAmJiAobGF5b3V0LnNjaGVtYXRpYyA/IDxzcGFuIHRpdGxlPVwiUm9vbXMgYXJlIGFycmFuZ2VkIGZvciB2aXNpYmlsaXR5IHdpdGhvdXQgY2hhbmdpbmcgdGhlaXIgY29vcmRpbmF0ZXMuXCI+IMK3IFNjaGVtYXRpYyBsYXlvdXQ8L3NwYW4+XG4gICAgICAgICAgICA6IHNwYWNlZCAmJiAhcGxhbiAmJiBsaXN0Lmxlbmd0aCA+IDEgJiYgPHNwYW4gdGl0bGU9XCJTd2l0Y2ggb2ZmIHJvb20gc3BhY2luZyB0byBzZWUgdGhlIHNhdmVkIGxheW91dC5cIj4gwrcgU3BhY2VkIHZpZXc8L3NwYW4+KX08L3A+XG4gICAgICA8L2Rpdj5cbiAgICAgIDxkaXYgY2xhc3NOYW1lPVwibWFwLWZpbHRlcnMgcHJvcGVydHktZmlsdGVyc1wiPlxuICAgICAgICB7YnVpbGRpbmcgJiYgPGJ1dHRvbiB0eXBlPVwiYnV0dG9uXCIgY2xhc3NOYW1lPVwicHJvcGVydHktYmFja1wiIGFyaWEtbGFiZWw9e292ZXJ2aWV3ID8gXCJCYWNrIHRvIGJ1aWxkaW5nc1wiIDogXCJCYWNrIHRvIGZsb29yc1wifVxuICAgICAgICAgIHRpdGxlPXtvdmVydmlldyA/IFwiQmFjayB0byBidWlsZGluZ3NcIiA6IFwiQmFjayB0byBmbG9vcnNcIn0gb25DbGljaz17KCk9Pm5hdmlnYXRlTWFwKG92ZXJ2aWV3ID8gbnVsbCA6IGJ1aWxkaW5nLl9pZCl9PlxuICAgICAgICAgIDxDaGV2cm9uTGVmdCBzaXplPXsxN30vPlxuICAgICAgICA8L2J1dHRvbj59XG4gICAgICAgIDxsYWJlbD48QnVpbGRpbmcyIHNpemU9ezE2fS8+PHNlbGVjdCBhcmlhLWxhYmVsPVwiQnVpbGRpbmdcIiB2YWx1ZT17YnVpbGRpbmc/Ll9pZCB8fCBcIlwifSBvbkNoYW5nZT17ZT0+bmF2aWdhdGVNYXAoZS50YXJnZXQudmFsdWUpfT5cbiAgICAgICAgICA8b3B0aW9uIHZhbHVlPVwiXCI+QWxsIGJ1aWxkaW5nczwvb3B0aW9uPlxuICAgICAgICAgIHtncm91cHMubWFwKGIgPT4gPG9wdGlvbiBrZXk9e2IuX2lkfSB2YWx1ZT17Yi5faWR9PntiLm5hbWV9PC9vcHRpb24+KX1cbiAgICAgICAgPC9zZWxlY3Q+PENoZXZyb25Eb3duIHNpemU9ezE0fS8+PC9sYWJlbD5cbiAgICAgICAgeyEhZmxvb3JzLmxlbmd0aCAmJiA8bGFiZWw+PExheWVycyBzaXplPXsxNn0vPjxzZWxlY3QgYXJpYS1sYWJlbD1cIkZsb29yXCIgdmFsdWU9e2Zsb29yID8/IFwiXCJ9IG9uQ2hhbmdlPXtlID0+IHtcbiAgICAgICAgICBuYXZpZ2F0ZU1hcChidWlsZGluZy5faWQsZS50YXJnZXQudmFsdWUgfHwgbnVsbCk7XG4gICAgICAgIH19PlxuICAgICAgICAgIDxvcHRpb24gdmFsdWU9XCJcIj5GbG9vciBzdGFjazwvb3B0aW9uPlxuICAgICAgICAgIHtmbG9vcnMubWFwKGYgPT4gPG9wdGlvbiBrZXk9e2Z9IHZhbHVlPXtmfT5GbG9vciB7Zn08L29wdGlvbj4pfTxvcHRpb24gdmFsdWU9XCJhbGxcIj5BbGwgcm9vbXM8L29wdGlvbj5cbiAgICAgICAgPC9zZWxlY3Q+PENoZXZyb25Eb3duIHNpemU9ezE0fS8+PC9sYWJlbD59XG4gICAgICAgIHshb3ZlcnZpZXcgJiYgPGxhYmVsPntwbGFuID8gPFNjYW4gc2l6ZT17MTZ9Lz4gOiA8Qm94IHNpemU9ezE2fS8+fTxzZWxlY3QgYXJpYS1sYWJlbD1cIk1hcCB2aWV3XCIgdmFsdWU9e3BsYW4gPyBcInBsYW5cIiA6IFwiZ2xhc3NcIn0gb25DaGFuZ2U9e2UgPT4gc2V0UGxhbihlLnRhcmdldC52YWx1ZT09PVwicGxhblwiKX0+XG4gICAgICAgICAgPG9wdGlvbiB2YWx1ZT1cImdsYXNzXCI+M0QgR2xhc3M8L29wdGlvbj48b3B0aW9uIHZhbHVlPVwicGxhblwiPjJEIFBsYW48L29wdGlvbj5cbiAgICAgICAgPC9zZWxlY3Q+PENoZXZyb25Eb3duIHNpemU9ezE0fS8+PC9sYWJlbD59XG4gICAgICA8L2Rpdj5cbiAgICAgIDxJY29uQnV0dG9uIGljb249e2V4cGFuZGVkID8gTWluaW1pemUyIDogTWF4aW1pemUyfSBsYWJlbD17ZXhwYW5kZWQgPyBcIkV4aXQgZXhwYW5kZWQgdmlld1wiIDogXCJFeHBhbmQgbWFwXCJ9IG9uQ2xpY2s9eygpID0+IHNldEV4cGFuZGVkKCFleHBhbmRlZCl9Lz5cbiAgICA8L2Rpdj5cbiAgICA8ZGl2IGNsYXNzTmFtZT1cIm1hcC1ib2R5XCI+XG4gICAgICB7bGF5b3V0ID8gPE1hcFZpZXdwb3J0IGxheW91dD17bGF5b3V0fSBhbGVydHM9e21hcmtlcnN9IGFjdGl2ZUlkPXtyb29tPy5faWR9IHNlbGVjdD17aW5zcGVjdH0gcGxhbj17IW92ZXJ2aWV3ICYmIHBsYW59IGZsb29yPXtmbG9vciA/PyBsYXlvdXQub3ZlcnZpZXd9XG4gICAgICAgIHNwYWNlZD17c3BhY2VkfSBzZXRTcGFjZWQ9e3NldFNwYWNlZH0vPiA6IDxkaXYgY2xhc3NOYW1lPVwicHJvcGVydHktZW1wdHlcIj5cbiAgICAgICAgICA8QnVpbGRpbmcyIHNpemU9ezM0fS8+Tm8gZmxvb3JzIG1hcHBlZCBpbiB0aGlzIGJ1aWxkaW5nIHlldC5cbiAgICAgICAgICA8YnV0dG9uIG9uQ2xpY2s9eygpPT5uYXZpZ2F0ZU1hcChudWxsKX0+QmFjayB0byBidWlsZGluZ3M8L2J1dHRvbj5cbiAgICAgICAgPC9kaXY+fVxuICAgICAge292ZXJ2aWV3ID8gPFByb3BlcnR5UGFuZWwgey4uLntidWlsZGluZyxsaXN0LGluc3BlY3QsY2FuQnVpbGRTdHJ1Y3R1cmV9fSBhbGVydHM9e21hcmtlcnN9Lz4gOiA8YXNpZGUgY2xhc3NOYW1lPVwicm9vbS1wYW5lbFwiPlxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInJvb20tcGFuZWwtdGl0bGVcIj5cbiAgICAgICAgICA8bGFiZWw+PHNlbGVjdCB2YWx1ZT17cm9vbS5faWR9IGFyaWEtbGFiZWw9XCJJbnNwZWN0IHJvb21cIiBvbkNoYW5nZT17ZSA9PiBpbnNwZWN0KGUudGFyZ2V0LnZhbHVlKX0+XG4gICAgICAgICAgICB7bGlzdC5tYXAociA9PiA8b3B0aW9uIHZhbHVlPXtyLl9pZH0ga2V5PXtyLl9pZH0+e3IubmFtZX17Zmxvb3I9PT1cImFsbFwiICYmIFwiIMK3IEZcIityLmZsb29yfTwvb3B0aW9uPil9XG4gICAgICAgICAgPC9zZWxlY3Q+PENoZXZyb25Eb3duIHNpemU9ezE0fS8+PC9sYWJlbD5cbiAgICAgICAgICA8ZGl2PntbLTEsMV0ubWFwKG4gPT4gPEljb25CdXR0b24ga2V5PXtufSBsYWJlbD17bjwwP1wiUHJldmlvdXMgcm9vbVwiOlwiTmV4dCByb29tXCJ9IGljb249e248MD9DaGV2cm9uTGVmdDpDaGV2cm9uUmlnaHR9XG4gICAgICAgICAgICBvbkNsaWNrPXsoKSA9PiBpbnNwZWN0KGxpc3RbKGxpc3QuaW5kZXhPZihyb29tKStuK2xpc3QubGVuZ3RoKSVsaXN0Lmxlbmd0aF0uX2lkKX0vPil9PC9kaXY+XG4gICAgICAgIDwvZGl2PlxuICAgICAgICA8c21hbGw+Rmxvb3Ige3Jvb20uZmxvb3J9IMK3IHtyb29tLmFtZW5pdGllcz8ubGVuZ3RoIHx8IDB9IHtyb29tLmFtZW5pdGllcz8ubGVuZ3RoPT09MSA/IFwiYW1lbml0eVwiIDogXCJhbWVuaXRpZXNcIn08L3NtYWxsPlxuICAgICAgICB7IWRldGFpbHMgJiYgPE1pbmlQbGFuIGxheW91dD17bGF5b3V0Lm91dGxpbmV9IGFjdGl2ZUlkPXtyb29tLl9pZH0gc2VsZWN0PXtpbnNwZWN0fS8+fVxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImluc3BlY3Qtcm93XCI+U3RhdHVzIDxsYWJlbD5cbiAgICAgICAgICA8aSBzdHlsZT17e2JhY2tncm91bmQ6c3RhdHVzLmNvbG9yfX0vPjxzZWxlY3QgdmFsdWU9e3Jvb20uc3RhdHVzfSBhcmlhLWxhYmVsPVwiUm9vbSBzdGF0dXNcIiBkaXNhYmxlZD17dXBkYXRpbmcgfHwgIWNhblVwZGF0ZVN0YXR1cyB8fCBhY3RpdmVJZCAhPT0gcm9vbS5faWR9XG4gICAgICAgICAgICBvbkNoYW5nZT17ZSA9PiBjaGFuZ2VTdGF0dXMoZS50YXJnZXQudmFsdWUpfT5cbiAgICAgICAgICAgIHtST09NX1NUQVRVU19PUFRJT05TLm1hcChvID0+IDxvcHRpb24ga2V5PXtvLnZhbHVlfSB2YWx1ZT17by52YWx1ZX0+e28ubGFiZWx9PC9vcHRpb24+KX1cbiAgICAgICAgICA8L3NlbGVjdD48Q2hldnJvbkRvd24gc2l6ZT17MTJ9Lz48L2xhYmVsPjwvZGl2PlxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImluc3BlY3Qtcm93XCI+Rmxvb3IgYXJlYSA8c3Ryb25nPntmb3JtYXRBcmVhKGNvbXB1dGVBcmVhU3FNZXRlcnMocm9vbS5wb2ludHMpLFwibVwiKX08L3N0cm9uZz48L2Rpdj5cbiAgICAgICAge2RldGFpbHMgJiYgPD5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImluc3BlY3Qtcm93XCI+UGVyaW1ldGVyIDxzdHJvbmc+e2Zvcm1hdExlbmd0aChjb21wdXRlUGVyaW1ldGVyTWV0ZXJzKGdldFdhbGxzKHJvb20ucG9pbnRzLHRydWUpKSxcIm1cIil9PC9zdHJvbmc+PC9kaXY+XG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJpbnNwZWN0LXJvd1wiPldhbGwgaGVpZ2h0IDxzdHJvbmc+e2Zvcm1hdExlbmd0aChyb29tLndhbGxIZWlnaHQgfHwgMyxcIm1cIil9PC9zdHJvbmc+PC9kaXY+XG4gICAgICAgICAge3Jvb20uYW1lbml0aWVzPy5tYXAoKGEsaSkgPT4gPGRpdiBjbGFzc05hbWU9XCJpbnNwZWN0LXJvd1wiIGtleT17aX0+e2EudHlwZX08c3Ryb25nPnsoYS5zdGF0dXMgfHwgXCJ3b3JraW5nXCIpLnJlcGxhY2VBbGwoXCJfXCIsXCIgXCIpfTwvc3Ryb25nPjwvZGl2Pil9XG4gICAgICAgICAge2NhbkJ1aWxkU3RydWN0dXJlICYmIDxMaW5rIHRvPXtcIi9zdXBlci1hZG1pbi9ob3RlbC1idWlsZGVyP3Jvb21JZD1cIityb29tLl9pZH0+RWRpdCByb29tPC9MaW5rPn1cbiAgICAgICAgPC8+fVxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImluc3BlY3Qtcm93XCI+T3BlbiB0aWNrZXRzIDxzdHJvbmc+e3RpY2tldHMubGVuZ3RofTwvc3Ryb25nPjwvZGl2PlxuICAgICAgICB7dGlja2V0cy5tYXAodCA9PiA8ZGl2IGNsYXNzTmFtZT1cIm1hcC10aWNrZXRcIiBrZXk9e3QuX2lkfT5cbiAgICAgICAgICB7dC5yZWRhY3RlZCA/IHQuaXNzdWUgOiA8TGluayB0bz17XCIvYWRtaW4vdGlja2V0cz90aWNrZXQ9XCIrdC5faWR9Pnt0Lmlzc3VlfSDihpc8L0xpbms+fVxuICAgICAgICAgIHshdC5yZWRhY3RlZCAmJiA8c21hbGw+e3QuYXNzaWduZWRUbz8ubmFtZSB8fCB0LmFzc2lnbmVkVG9OYW1lIHx8IFwiVW5hc3NpZ25lZFwifTwvc21hbGw+fVxuICAgICAgICAgIDxzbWFsbD57dC5zdGF0dXMucmVwbGFjZUFsbChcIl9cIixcIiBcIil9IMK3IHtlbGFwc2VkKHQpfTwvc21hbGw+XG4gICAgICAgICAgPHNtYWxsPntbdC5jYXRlZ29yeSx0LnNldmVyaXR5LHQuYXNzaWduZWRUZWFtLHQuZXNjYWxhdGVkICYmIFwiRXNjYWxhdGVkXCJdLmZpbHRlcihCb29sZWFuKS5qb2luKFwiIMK3IFwiKX08L3NtYWxsPlxuICAgICAgICAgIHtpc0FkbWluICYmICF0LnN0YXkgJiYgPGJ1dHRvbiBkaXNhYmxlZD17ISFyZXNvbHZpbmd9IG9uQ2xpY2s9eygpID0+IHJlc29sdmUodC5faWQpfT5SZXNvbHZlPC9idXR0b24+fVxuICAgICAgICA8L2Rpdj4pfVxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInJvb20tYnV0dG9uc1wiPlxuICAgICAgICAgIDxidXR0b24gb25DbGljaz17KCkgPT4gc2V0RGV0YWlscyghZGV0YWlscyl9PntkZXRhaWxzID8gXCJPdmVydmlld1wiIDogXCJEZXRhaWxzXCJ9PC9idXR0b24+XG4gICAgICAgICAgPGJ1dHRvbiBvbkNsaWNrPXsoKSA9PiByZXBvcnQocm9vbS5faWQpfT48VGlja2V0IHNpemU9ezE1fS8+UmFpc2UgdGlja2V0PC9idXR0b24+XG4gICAgICAgIDwvZGl2PlxuICAgICAgPC9hc2lkZT59XG4gICAgPC9kaXY+XG4gICAgPGRpYWxvZyByZWY9e2RpYWxvZ30gYXJpYS1sYWJlbD1cIlJhaXNlIHJvb20gdGlja2V0XCIgb25DbG9zZT17KCkgPT4gcmVwb3J0KG51bGwpfT5cbiAgICAgIHtyZXBvcnRGb3JtfVxuICAgIDwvZGlhbG9nPlxuICA8L3NlY3Rpb24+O1xufVxuIl0sImZpbGUiOiJDOi9Vc2Vycy9BZG1pbi9EZXNrdG9wL2hvdGVsLTNkLXNldHVwL2NsaWVudC9zcmMvY29tcG9uZW50cy9BZG1pbk1hcC5qc3gifQ==

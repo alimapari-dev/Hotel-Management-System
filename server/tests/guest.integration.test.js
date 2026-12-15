@@ -156,6 +156,27 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
   const otherEvents = [];
   otherSocket.onAny((name) => otherEvents.push(name));
 
+  await t.test("only the owner can move a room with its furniture while preserving live status", async () => {
+    const original = await Room.create({
+      name: "Builder test", floor: 3, points: geometry,
+      amenities: [{ type: "bed", x: 1, y: 1, status: "needs_attention" }],
+    });
+    const payload = { updateAmenityPositions: true, rooms: [{
+      _id: original.id, name: original.name, floor: 3,
+      points: geometry.map(p => ({ ...p, x: p.x+6 })),
+      amenities: [{ type: "bed", x: 7, y: 1, status: "working" }],
+    }] };
+    await write("admin", "/floorplans/commit", "POST", payload, 403);
+    await Promise.all([
+      event(adminSocket, "floorplan:updated"),
+      write("owner", "/floorplans/commit", "POST", payload, 201),
+    ]);
+    const moved = await Room.findById(original.id);
+    assert.equal(moved.points[0].x,6);
+    assert.equal(moved.amenities[0].x,7);
+    assert.equal(moved.amenities[0].status,"needs_attention");
+  });
+
   await t.test("credentials, room ownership and provisioned guest accounts", async () => {
     assert.equal(guest.user.roomName, "Room 201");
     await signIn({ ...demo, password: "incorrect" }, 401);
@@ -641,6 +662,88 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
     assert.deepEqual(await guestApi("/guest/map"), []);
     await guestApi("/guest/map/media/" + diagram.id, { expect: 404 });
     await write("owner", ownerPath + "/2", "DELETE", { version: floor.__v }, 204);
+  });
+
+  await t.test("direct dispatch, limited front desk access and concurrent self-assignment", async () => {
+    const entry = (await guestApi("/guest/my-room")).catalog.find(item => item.category === "Wi-Fi");
+    const create = () => write("admin", "/issues", "POST", {
+      catalogEntryId: entry._id, roomId: otherRoom.id, note: "Weak signal",
+    }, 201);
+    const roster = await write("desk","/issues/assignees","GET");
+    assert.ok(roster.some(person => person._id === staff.tech.user.id));
+    assert.ok(roster.every(person => !person.email && !person.passwordHash));
+    await write("desk","/admin/staff","GET",undefined,403);
+    await write("tech","/issues/assignees","GET",undefined,403);
+    for (const actor of ["admin","desk"]) {
+      const ticket = await create();
+      const path = "/issues/" + ticket._id;
+      const current = await write("admin",path,"PATCH",{ internalNotes:"Manager only" });
+      const inQueue = (await write("desk","/issues?view=dispatch","GET")).find(t => t._id === ticket._id);
+      assert.equal(inQueue.internalNotes,undefined);
+      const assignment = { assignedTo: staff.tech.user.id, version:current.__v };
+      await write("desk",path,"PATCH",{ ...assignment, priority:"critical" },403);
+      await write("desk",path,"PATCH",{ ...assignment, internalNotes:"Unexpected edit" },403);
+      await write(actor,path,"PATCH",{ ...assignment, assignedTo:staff.cleaner.user.id },400);
+      const assigned = await write(actor,path,"PATCH",assignment);
+      assert.equal(assigned.assignedTo.name,"tech");
+      assert.equal(assigned.status,"assigned");
+      assert.deepEqual(assigned.history.slice(-2).map(e=>e.status),["accepted","assigned"]);
+      if (actor === "desk") assert.equal(assigned.internalNotes,undefined);
+      await write("othertech",path+"/status","PATCH",{status:"assigned"},403);
+      await write("admin",path+"/status","PATCH",{status:"resolved"});
+    }
+    const ticket = await create();
+    const path = "/issues/" + ticket._id;
+    const claim = {status:"assigned", version:ticket.__v, expectedStatus:"open"};
+    await write("cleaner",path+"/status","PATCH",claim,403);
+    const attempts = await Promise.all(["tech","othertech"].map(actor =>
+      write(actor,path+"/status","PATCH",claim,[200,403,409])));
+    const successful = attempts.filter(t => t.status === "assigned");
+    assert.equal(successful.length,1);
+    assert.ok(successful[0].assignmentAcceptedAt);
+    await write(successful[0].assignedTo.name,path+"/status","PATCH",{status:"on_the_way"});
+    const grants = DEFAULT_ROLE_PERMISSIONS.frontdesk.permissions;
+    await write("owner","/super-admin/permissions/frontdesk","PUT",{permissions:grants.filter(p=>p!=="ops.tickets.assign")});
+    await write("desk","/issues/assignees","GET",undefined,403);
+    await write("desk",path,"PATCH",{assignedTo:null,version:successful[0].__v},403);
+    assert.ok(!(await write("desk","/issues?view=dispatch","GET")).some(t=>t._id===ticket._id));
+    await write("owner","/super-admin/permissions/frontdesk","PUT",{ permissions:grants });
+    await write("admin",path+"/status","PATCH",{status:"resolved"});
+  });
+
+  await t.test("owner separates buildings, legacy rooms and same-numbered floors without replacing room IDs", async () => {
+    const path = "/rooms/buildings";
+    await guestApi(path, { expect: 403 });
+    await write("admin", path, "POST", { name: "West" }, 403);
+    const buildings = await api(path, { token: token("admin") });
+    assert.equal(buildings[0]._id, "main");
+    const [notice, west] = await Promise.all([
+      event(adminSocket, "floorplan:updated"),
+      write("owner", path, "POST", { name: "West" }, 201),
+    ]);
+    assert.equal(notice.buildingId, west._id);
+    await write("owner", path, "POST", { name: " west " }, 409);
+    await write("owner", path + "/main", "PATCH", { name: "East" });
+    const legacy = await Room.create({ name: "101", floor: 1, points: geometry, status: "occupied" });
+    await Room.collection.updateOne({ _id: legacy._id }, { $unset: { buildingId: 1 } });
+    const target = path + "/" + west._id;
+    const move = { roomIds: [legacy.id], sourceId: "main" };
+    await write("admin", target+"/rooms", "PATCH", move, 403);
+    await write("owner", target+"/rooms", "PATCH", move);
+    await write("owner", target+"/rooms", "PATCH", move, 409);
+    const moved = await Room.findById(legacy.id);
+    assert.equal(moved.buildingId, west._id);
+    assert.equal(moved.status, "occupied");
+    const room = { name: "101", floor: 1, points: geometry };
+    await write("owner", "/floorplans/commit", "POST", {
+      buildingId:"main", rooms:[room, { ...room, linkedRoomId: legacy.id }],
+    }, 409);
+    await write("owner", "/floorplans/commit", "POST", { buildingId:"missing", rooms:[room] }, 400);
+    const saved = await write("owner", "/floorplans/commit", "POST", { buildingId:west._id, rooms:[room] }, 201);
+    assert.equal(saved.rooms[0].buildingId, west._id);
+    await write("owner", target, "DELETE", {}, 409);
+    await write("owner", path+"/main/rooms", "PATCH", { roomIds:[legacy.id,saved.rooms[0]._id], sourceId:west._id });
+    await write("owner", target, "DELETE", {});
   });
 
   await t.test("permission revocation disconnects existing staff and protects operations endpoints", async () => {

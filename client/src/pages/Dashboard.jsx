@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import PortalLayout from "../components/PortalLayout.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
-import { useRoomSocket } from "../utils/useRoomSocket.js";
+import Room3D from "./Room3D.jsx";
+import { ArrowUpRight, BedDouble, Ticket, Users, Utensils } from "lucide-react";
 import { ROOM_STATUS_OPTIONS } from "../utils/roomGeometry.js";
 import { elapsedFor, formatDuration, slaText } from "../utils/operationsTime.js";
 import { ticketLabels } from "../components/guest/serviceAdapter.js";
@@ -65,7 +66,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     load();
-    const clock = setInterval(() => setNow(Date.now()), 1000);
+    const clock = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 1000);
     const refresh = setInterval(() => { if (!document.hidden) queueRefresh(); }, 30000);
     window.addEventListener("online", queueRefresh);
     return () => {
@@ -78,14 +79,6 @@ export default function Dashboard() {
     };
   }, [load, queueRefresh]);
 
-  const { isConnected, isReconnecting } = useRoomSocket({
-    onActivityNew: queueRefresh,
-    onStatusChanged: queueRefresh,
-    onStayChanged: queueRefresh,
-    onStaffChanged: queueRefresh,
-    onReconnect: queueRefresh,
-    onSessionReady: queueRefresh,
-  });
 
   async function changeSimulation() {
     setToggle(true);
@@ -100,41 +93,56 @@ export default function Dashboard() {
   }
 
   const hotelNowMs = now + clockOffset;
-  const metrics = data && [
-    ["Unresolved tickets", data.totalOpenIssues, ticketRoute + "?active=true"],
-    ["SLA overdue", data.overdueTickets, ticketRoute + "?active=true&overdue=true"],
-    ["Unassigned", data.unassignedTickets, ticketRoute + "?active=true&unassigned=true"],
-    ["Available staff", data.availableStaff + " / " + data.totalStaff, staffRoute],
-    ["Occupied rooms", data.occupiedRooms + " / " + data.totalRooms, roomRoute],
-    ["Pending kitchen orders", data.pendingFoodOrders, isAdmin ? diningRoute : "#kitchen-summary"],
-  ];
+  const occupancy = data?.totalRooms ? data.occupiedRooms / data.totalRooms : 0;
+  const staffing = data?.totalStaff ? data.availableStaff / data.totalStaff : 0;
+  const resolved = data?.resolvedCount || 0;
+  const total = resolved + (data?.totalOpenIssues || 0);
 
-  return <PortalLayout panel="admin" title="Operations Dashboard" reconnecting={isReconnecting}
-    actions={isAdmin && data?.simulationEnabled && (
-      <button type="button" className="btn-ghost-sm" onClick={changeSimulation} disabled={toggle}>
-        {data.simulationRunning ? "Stop demo simulation" : "Start demo simulation"}
-      </button>
-    )}>
+  return <PortalLayout panel="admin">
+    <Room3D adminView onSummaryChange={queueRefresh}/>
+    {loading && <p role="status">Loading operations data…</p>}
+    {error && <div role="alert" className="editor-error-banner">{error} <button type="button" onClick={load}>Retry</button></div>}
+    {data && <section className="admin-metrics" aria-label="Hotel totals">
+      <Link to={roomRoute}>
+        <h2><BedDouble/>Room occupancy<ArrowUpRight/></h2>
+        <strong>{Math.round(occupancy*100)}<small>%</small></strong>
+        <span>{data.occupiedRooms} of {data.totalRooms} occupied</span>
+        <div className="occupancy-bars" aria-hidden="true">
+          {Array.from({length: 44},(_,i) => <i key={i} style={{opacity:i<Math.round(occupancy*44) ? .55+i/90 : .1}}/>)}
+        </div>
+        <footer><span>{data.availableRooms} ready</span><span>{data.roomsRequiringAttention} need attention</span></footer>
+      </Link>
+      <article>
+        <Link to={ticketRoute+"?active=true"}><h2><Ticket/>Open tickets<ArrowUpRight/></h2>
+          <strong>{data.totalOpenIssues}</strong><span>{resolved} resolved</span>
+        </Link>
+        <svg className="ticket-ring" viewBox="0 0 100 60" aria-label="Resolved share of tickets">
+          <path d="M6 53 A44 44 0 0 1 94 53" stroke="#ffd175" />
+          <path d="M6 53 A44 44 0 0 1 94 53" stroke="#60efc1" pathLength="100" strokeDasharray={(total ? 100*resolved/total : 0)+" 100"}/>
+        </svg>
+        <footer>
+          <Link to={ticketRoute+"?active=true&overdue=true"}>{data.overdueTickets} overdue</Link>
+          <Link to={ticketRoute+"?active=true&unassigned=true"}>{data.unassignedTickets} unassigned</Link>
+        </footer>
+      </article>
+      <article>
+        <Link to={staffRoute}><h2><Users/>Staff availability<ArrowUpRight/></h2>
+          <strong>{data.availableStaff}<small> / {data.totalStaff}</small></strong>
+          <span>available</span>
+          <div className="staff-bar"><i style={{width: staffing*100+"%"}}/></div>
+        </Link>
+        <footer><span><Utensils size={14}/>Pending kitchen orders</span>
+          {isAdmin ? <Link to={diningRoute}>{data.pendingFoodOrders} ↗</Link> : <a href="#kitchen-summary">{data.pendingFoodOrders} ↓</a>}
+        </footer>
+      </article>
+    </section>}
     <div className="ops-dashboard">
-      <nav className="row-actions ops-shortcuts" aria-label="Operations shortcuts">
-        <Link to={ticketRoute} className="btn-ghost-sm">Tickets</Link>
-        <Link to={staffRoute} className="btn-ghost-sm">Staff and tasks</Link>
-        <Link to={roomRoute} className="btn-ghost-sm">Rooms</Link>
-        <Link to="/admin/map" className="btn-ghost-sm">Live map</Link>
-        {isAdmin && <Link to={diningRoute} className="btn-ghost-sm">Dining</Link>}
-      </nav>
-      {loading && <p role="status">Loading operations data…</p>}
-      {data && !isConnected && <p role="status" className="ops-notice">Live connection unavailable. Showing the last successful refresh.</p>}
-      {error && <div role="alert" className="editor-error-banner">{error} <button type="button" onClick={load}>Retry</button></div>}
+      {isAdmin && data?.simulationEnabled && (
+        <button type="button" className="btn-ghost-sm" onClick={changeSimulation} disabled={toggle}>
+          {data.simulationRunning ? "Stop demo simulation" : "Start demo simulation"}
+        </button>
+      )}
       {data && <>
-        <section className="kpi-grid" aria-label="Operations totals">
-          {metrics.map(([label, value, to]) => to.startsWith("#") ? (
-            <a key={label} className="kpi-card glass-card" href={to}><span className="kpi-label">{label}</span><strong className="kpi-value">{value}</strong></a>
-          ) : (
-            <Link key={label} className="kpi-card glass-card" to={to}><span className="kpi-label">{label}</span><strong className="kpi-value">{value}</strong></Link>
-          ))}
-        </section>
-
         <section className="panel-card">
           <div className="card-header-row"><h2>Unresolved ticket queue</h2><Link to={ticketRoute + "?active=true"}>All unresolved tickets</Link></div>
           {data.ticketQueue.length ? <div className="table-wrap" tabIndex={0} aria-label="Unresolved ticket queue"><table className="data-table">
@@ -143,7 +151,11 @@ export default function Dashboard() {
               <td><Link to={ticketRoute + "?ticket=" + ticket.id}>{ticket.reference || ticket.id.slice(-6)}</Link><small className="block-muted">{ticket.title}</small></td>
               <td>{ticket.location.name}<small className="block-muted">{ticket.location.floor == null ? "" : "Floor " + ticket.location.floor}</small></td>
               <td><span className={"pill pill-" + ticket.priority}>{ticket.priority}</span><small className="block-muted">{ticketLabels[ticket.status]}</small></td>
-              <td>{ticket.team}<small className="block-muted">{ticket.assignee || "Unassigned"}</small></td>
+              <td>{ticket.team}<small className="block-muted">{ticket.assignee || "Unassigned"}</small>
+                <Link className="dispatch-link" to={ticketRoute + "?ticket=" + ticket.id}>
+                  {ticket.assignee ? "Review assignment" : "Assign staff"}
+                </Link>
+              </td>
               <td>{formatDuration(elapsedFor(ticket, hotelNowMs))}</td>
               <td className={hotelNowMs >= Date.parse(ticket.slaDueAt) ? "ops-overdue" : ""}>
                 {slaText(ticket, hotelNowMs)}<small className="block-muted">{ticket.slaTargetMinutes} min target</small>

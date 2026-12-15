@@ -11,8 +11,12 @@ import {
 } from "../middleware/authMiddleware.js";
 
 import { requireOperationsPermission } from "../utils/permissions.js";
+import { listAssignees } from "../controllers/staffController.js";
 
 const router = Router();
+
+router.get("/assignees", requireAuth, requireRole("admin", "frontdesk"),
+  requireOperationsPermission("ops.tickets.read"), requireOperationsPermission("ops.tickets.assign"), listAssignees);
 
 router.get("/", requireAuth, requireRole("admin", "frontdesk", "housekeeping", "maintenance", "guest_stay"),
   (req, res, next) => req.user.role === "guest_stay" ? next() :
@@ -27,7 +31,8 @@ router.post(
 router.patch(
   "/:id",
   requireAuth,
-  requireRole("admin"),
+  requireRole("admin", "frontdesk"),
+  requireOperationsPermission("ops.tickets.read"),
   (req, res, next) => requireOperationsPermission(req.body?.assignedTo !== undefined || req.body?.assignedTeam !== undefined
     ? "ops.tickets.assign" : "ops.tickets.update")(req, res, next),
   updateIssueDetails,

@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { listBuildings, saveBuilding, moveRooms, deleteBuilding } from "../controllers/buildingController.js";
+import { requireOperationsPermission } from "../utils/permissions.js";
 import {
   archiveRoom,
   createRoom,
@@ -19,6 +21,12 @@ import {
 const router = Router();
 
 router.get("/", requireAuth, listRooms);
+router.get("/buildings", requireAuth, requireRole("admin", "frontdesk", "housekeeping", "maintenance"),
+  requireOperationsPermission("ops.map.read"), listBuildings);
+router.post("/buildings", requireAuth, requireSuperAdmin, saveBuilding);
+router.patch("/buildings/:id", requireAuth, requireSuperAdmin, saveBuilding);
+router.patch("/buildings/:id/rooms", requireAuth, requireSuperAdmin, moveRooms);
+router.delete("/buildings/:id", requireAuth, requireSuperAdmin, deleteBuilding);
 router.get("/:id", requireAuth, getRoomById);
 
 // Architectural creation/editing/deletion is restricted exclusively to Super Admin.

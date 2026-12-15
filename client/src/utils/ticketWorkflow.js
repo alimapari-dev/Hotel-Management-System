@@ -8,12 +8,10 @@ export function ticketAction(ticket, user, isAdmin) {
   const assigned = ticket.assignedTo?._id || ticket.assignedTo;
   const mine = assigned === user.id;
   const team = servesTicketTeam(user, ticket.assignedTeam);
-  if ((isAdmin || (team && (!assigned || mine))) &&
+  if (team && !assigned && ticket.status !== "resolved") return ["assigned", "Assign to me"];
+  if ((isAdmin || (team && mine)) &&
     (ticket.status === "open" || (ticket.status === "assigned" && !ticket.acceptedAt && assigned))) {
     return ["accepted", "Accept"];
-  }
-  if (team && !assigned && ["accepted", "assigned", "on_the_way", "in_progress"].includes(ticket.status)) {
-    return ["assigned", "Assign to me"];
   }
   if (mine && team) {
     if (ticket.status === "assigned" && !ticket.assignmentAcceptedAt) return ["accepted", "Accept assignment"];

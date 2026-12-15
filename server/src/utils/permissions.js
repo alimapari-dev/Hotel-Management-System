@@ -62,6 +62,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
       "ops.dashboard.read",
       "ops.map.read",
       "ops.tickets.read",
+      "ops.tickets.assign",
       "ops.tickets.update",
       "ops.guests.checkin_out",
       "ops.rooms.status",
@@ -122,10 +123,22 @@ export function isManagementRole(user) {
   );
 }
 
+export function roleGrants(role, configured) {
+  const defaults = DEFAULT_ROLE_PERMISSIONS[role]?.permissions ?? [];
+  if (!configured) return defaults;
+  // Older seeds stored defaults in the database. Only upgrade the unchanged
+  // system preset, preserving any custom grants or revocations by the owner.
+  if (role === "frontdesk" && configured.updatedByName === "System") {
+    const legacy = defaults.filter(key => key !== "ops.tickets.assign");
+    if (legacy.length === configured.permissions.length && legacy.every(key => configured.permissions.includes(key))) return defaults;
+  }
+  return configured.permissions;
+}
+
 export async function operationsPermissions(user) {
   if (user.role === "super_admin") return new Set(ALL_PERMISSIONS);
-  const configured = await RolePermission.findOne({ role: user.role }).select("permissions").lean();
-  return new Set(configured?.permissions ?? DEFAULT_ROLE_PERMISSIONS[user.role]?.permissions ?? []);
+  const configured = await RolePermission.findOne({ role: user.role }).select("permissions updatedByName").lean();
+  return new Set(roleGrants(user.role, configured));
 }
 
 export function requireOperationsPermission(permission) {

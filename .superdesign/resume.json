@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/admin/dashboard": {
+      "targetKind": "existing-ui",
+      "projectId": "2f04b8be-1f6c-448a-8649-daecbb76f2d9",
+      "activeDraftId": "09e1a15a-a5cb-4146-9eb4-cc7a3f6ef487",
+      "designSystemPath": ".superdesign/design-system.md",
+      "contextFiles": [],
+      "fingerprints": {},
+      "components": [],
+      "drafts": {
+        "09e1a15a-a5cb-4146-9eb4-cc7a3f6ef487": {
+          "title": "Grand Horizon | Hotel Building Management",
+          "visualDirection": "Simple charcoal glass, mint-lit towers, red ticket pulses and floor stack navigation",
+          "currentVersion": 3
+        }
+      },
+      "updatedAt": "2026-12-15T07:35:00.478Z",
+      "contextNote": "Brief only. Private source files were not sent for this iteration."
+    }
+  }
+}

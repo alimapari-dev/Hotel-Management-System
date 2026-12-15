@@ -1,36 +1,44 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import ConnectionStatus from "./components/ConnectionStatus.jsx";
 import PortalLayout from "./components/PortalLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { ToastProvider } from "./components/ToastProvider.jsx";
-import AdminStaff from "./pages/AdminStaff.jsx";
-import AdminTickets from "./pages/AdminTickets.jsx";
-import Dashboard from "./pages/Dashboard.jsx";
-import FloorPlanImport from "./pages/FloorPlanImport.jsx";
-import FrontDesk from "./pages/FrontDesk.jsx";
-import HotelBuilder from "./pages/HotelBuilder.jsx";
-import IssueCatalogAdmin from "./pages/IssueCatalogAdmin.jsx";
-import Kitchen from "./pages/Kitchen.jsx";
-import Login from "./pages/Login.jsx";
-import Room3D from "./pages/Room3D.jsx";
-import Rooms from "./pages/Rooms.jsx";
-import SuperAdmin from "./pages/SuperAdmin.jsx";
-import SuperAdminAdmins from "./pages/SuperAdminAdmins.jsx";
-import SuperAdminAnalytics from "./pages/SuperAdminAnalytics.jsx";
-import SuperAdminAuditLogs from "./pages/SuperAdminAuditLogs.jsx";
-import SuperAdminDashboard from "./pages/SuperAdminDashboard.jsx";
-import SuperAdminFloors from "./pages/SuperAdminFloors.jsx";
-import SuperAdminPermissions from "./pages/SuperAdminPermissions.jsx";
-import SuperAdminRooms from "./pages/SuperAdminRooms.jsx";
-import SuperAdminSettings from "./pages/SuperAdminSettings.jsx";
 import { AuthProvider } from "./utils/auth.jsx";
 import "@fontsource-variable/manrope";
 import "./styles.css";
+import "./admin.css";
+
+const AdminStaff = lazy(() => import("./pages/AdminStaff.jsx"));
+const AdminTickets = lazy(() => import("./pages/AdminTickets.jsx"));
+const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
+const FloorPlanImport = lazy(() => import("./pages/FloorPlanImport.jsx"));
+const FrontDesk = lazy(() => import("./pages/FrontDesk.jsx"));
+const HotelBuilder = lazy(() => import("./pages/HotelBuilder.jsx"));
+const IssueCatalogAdmin = lazy(() => import("./pages/IssueCatalogAdmin.jsx"));
+const Kitchen = lazy(() => import("./pages/Kitchen.jsx"));
+const Login = lazy(() => import("./pages/Login.jsx"));
+const Room3D = lazy(() => import("./pages/Room3D.jsx"));
+const Rooms = lazy(() => import("./pages/Rooms.jsx"));
+const SuperAdmin = lazy(() => import("./pages/SuperAdmin.jsx"));
+const SuperAdminAdmins = lazy(() => import("./pages/SuperAdminAdmins.jsx"));
+const SuperAdminAnalytics = lazy(() => import("./pages/SuperAdminAnalytics.jsx"));
+const SuperAdminAuditLogs = lazy(() => import("./pages/SuperAdminAuditLogs.jsx"));
+const SuperAdminDashboard = lazy(() => import("./pages/SuperAdminDashboard.jsx"));
+const SuperAdminFloors = lazy(() => import("./pages/SuperAdminFloors.jsx"));
+const SuperAdminPermissions = lazy(() => import("./pages/SuperAdminPermissions.jsx"));
+const SuperAdminRooms = lazy(() => import("./pages/SuperAdminRooms.jsx"));
+const SuperAdminSettings = lazy(() => import("./pages/SuperAdminSettings.jsx"));
 
 const GuestPanel = lazy(() => import("./components/guest/GuestPanel.jsx"));
 const SuperAdminGuestMap = lazy(() => import("./pages/SuperAdminGuestMap.jsx"));
+
+function LegacyRoomLink({ editor }) {
+  const { id } = useParams();
+  const page = editor ? "/super-admin/hotel-builder" : "/admin/map";
+  return <Navigate to={page + "?roomId=" + encodeURIComponent(id)} replace />;
+}
 
 function InPortal({ panel, title, subtitle, children }) {
   return (
@@ -44,6 +52,7 @@ createRoot(document.getElementById("root")).render(
   <ToastProvider>
     <AuthProvider>
       <BrowserRouter>
+        <Suspense fallback={<div className="room-3d-state" role="status">Loading…</div>}>
         <Routes>
           <Route path="/" element={<ConnectionStatus />} />
           <Route path="/login" element={<Login />} />
@@ -81,8 +90,8 @@ createRoot(document.getElementById("root")).render(
             path="/admin/map"
             element={
               <ProtectedRoute allowedRoles={["admin", "frontdesk", "housekeeping", "maintenance"]}>
-                <InPortal panel="admin" title="Live 3D Hotel Map" subtitle="Read-only digital twin with live ticket alerts and timers">
-                  <Room3D />
+                <InPortal panel="admin">
+                  <Room3D adminView />
                 </InPortal>
               </ProtectedRoute>
             }
@@ -288,9 +297,9 @@ createRoot(document.getElementById("root")).render(
           <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/rooms" element={<Navigate to="/admin/rooms" replace />} />
           <Route path="/room-3d" element={<Navigate to="/admin/map" replace />} />
-          <Route path="/room-3d/:id" element={<Navigate to="/admin/map" replace />} />
-          <Route path="/room-editor" element={<Navigate to="/super-admin/hotel-builder" replace />} />
-          <Route path="/room-editor/:id" element={<Navigate to="/super-admin/hotel-builder" replace />} />
+          <Route path="/room-3d/:id" element={<LegacyRoomLink />} />
+          <Route path="/room-editor" element={<Navigate to="/super-admin/hotel-builder?tab=room" replace />} />
+          <Route path="/room-editor/:id" element={<LegacyRoomLink editor />} />
           <Route path="/map-editor" element={<Navigate to="/super-admin/hotel-builder" replace />} />
           <Route path="/import" element={<Navigate to="/super-admin/ai-floorplan" replace />} />
           <Route path="/catalog" element={<Navigate to="/admin/catalog" replace />} />
@@ -300,6 +309,7 @@ createRoot(document.getElementById("root")).render(
           <Route path="/dining" element={<Navigate to="/guest/dining" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   </ToastProvider>,

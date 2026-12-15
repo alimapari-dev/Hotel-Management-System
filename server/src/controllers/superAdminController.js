@@ -12,6 +12,7 @@ import { issueLocation, issueTiming, issueSLAPolicy } from "../utils/issueOperat
 import {
   ALL_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
+  roleGrants,
   recordAudit,
   refreshOperationsSockets,
 } from "../utils/permissions.js";
@@ -349,7 +350,7 @@ export async function listRolePermissions(_req, res) {
     const existing = await RolePermission.find().lean();
     const byRole = new Map(existing.map((entry) => [entry.role, entry]));
     const roles = Object.entries(DEFAULT_ROLE_PERMISSIONS).map(([role, defaults]) =>
-      ({ role, ...defaults, ...byRole.get(role) }));
+      ({ role, ...defaults, ...byRole.get(role), permissions: roleGrants(role, byRole.get(role)) }));
     return res.json({ allPermissions: ALL_PERMISSIONS, roles });
   } catch (error) {
     return res.status(500).json({ error: error.message || "Failed to load role permissions." });

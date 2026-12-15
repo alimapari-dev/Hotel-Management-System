@@ -13,12 +13,14 @@ import {
   getRoomStatusMeta,
   getWalls,
 } from "../utils/roomGeometry.js";
+import { useBuildingNames } from "../utils/useBuildingNames.js";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
 
 export default function Rooms() {
   const { canBuildStructure, canUpdateStatus } = useAuth();
   const { showSuccess, showError } = useToast();
 
+  const { prefix, reloadNames } = useBuildingNames();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,6 +53,7 @@ export default function Rooms() {
   }, [loadRooms]);
 
   const { isReconnecting } = useRoomSocket({
+    onFloorplanUpdated: () => { reloadNames(); loadRooms({ silent: true }); },
     onStatusChanged: ({ roomId, status }) => {
       setRooms((prev) =>
         prev.map((room) =>
@@ -164,7 +167,7 @@ export default function Rooms() {
                     <div>
                       <h2 className="room-card-title">{room.name}</h2>
                       <span className="room-card-meta">
-                        Floor {room.floor} · {pts.length} pts ·{" "}
+                        {prefix(room)}Floor {room.floor} · {pts.length} pts ·{" "}
                         {wallList.length || derivedWalls.length} walls
                       </span>
                     </div>

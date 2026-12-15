@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { RoomDimensions, SnapControl, usePaneSize } from "../components/BuilderTools.jsx";
+import { arrangeRooms, bounds, hasOverlap, translateRoom } from "../utils/floorLayout.js";
+import BuildingSelect from "../components/BuildingSelect.jsx";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Circle,
   Group,
@@ -9,7 +12,7 @@ import {
   Stage,
   Text,
 } from "react-konva";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { AuthBar, NavLinks } from "../components/AuthBar.jsx";
 import RoomMesh, { getRoomBounds } from "../components/RoomMesh.jsx";
@@ -22,9 +25,27 @@ import {
   formatArea,
   getWallColor,
   snapMeters,
+  validatePolygon,
+  isPointInPolygon,
 } from "../utils/roomGeometry.js";
 
 const DEFAULT_PPM = 40;
+
+function PreviewCamera({ radius }) {
+  const { camera, size, controls } = useThree();
+  useEffect(() => {
+    if (!controls || !size.width || !size.height) return;
+    const halfFov = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.min(1, size.width / size.height));
+    const distance = 1.06 * radius / Math.sin(halfFov);
+    camera.position.sub(controls.target).setLength(distance);
+    controls.target.set(0, 1.5, 0);
+    camera.position.add(controls.target);
+    camera.far = Math.max(1000, distance * 5);
+    camera.updateProjectionMatrix();
+    controls.update();
+  }, [camera, controls, size.width, size.height, radius]);
+  return null;
+}
 
 function computeWallsFromPoints(points, existingWalls = []) {
   return points.map((pt, i) => {
@@ -60,12 +81,15 @@ export default function HotelMapEditor() {
     present: [],
     future: [],
   });
+  const [params, setParams] = useSearchParams();
+  const buildingId = params.get("building") || "main";
+  const initialBuilding = useRef(buildingId);
   const [activeFloor, setActiveFloor] = useState(1);
   const [selectedRoomKey, setSelectedRoomKey] = useState(null);
   const [selectedWallIdx, setSelectedWallIdx] = useState(null);
 
   const [tool, setTool] = useState("select"); // select | pan | door | window | plain | scale
-  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [snap, setSnap] = useState(.5);
   const [show3DPreview, setShow3DPreview] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -74,33 +98,33 @@ export default function HotelMapEditor() {
   const [stageScale, setStageScale] = useState(1);
   const [spacePressed, setSpacePressed] = useState(false);
 
-  const [pixelsPerMeter, setPixelsPerMeter] = useState(DEFAULT_PPM);
+  const [scales, setScales] = useState({});
   const [bgImagesByFloor, setBgImagesByFloor] = useState({});
   const [bgOpacity, setBgOpacity] = useState(0.4);
   const [scalePointsPx, setScalePointsPx] = useState([]);
   const [scaleDistanceMeters, setScaleDistanceMeters] = useState("");
 
-  const [viewport, setViewport] = useState({
-    w: window.innerWidth,
-    h: window.innerHeight,
-  });
-
+  const pane = useRef(null);
+  const {width: canvasWidth, height: canvasHeight} = usePaneSize(pane);
   const stageRef = useRef(null);
   const dragStartRef = useRef(null);
   const fileInputRef = useRef(null);
 
   const allRooms = history.present;
+  const buildingRooms = useMemo(() => allRooms.filter(r => (r.buildingId || "main") === buildingId), [allRooms, buildingId]);
+  const backgroundKey = buildingId + ":" + activeFloor;
+  const pixelsPerMeter = scales[backgroundKey] ?? DEFAULT_PPM;
 
   const floors = useMemo(() => {
-    const set = new Set(allRooms.map((r) => Number(r.floor) || 1));
+    const set = new Set(buildingRooms.map((r) => Number(r.floor ?? 1)));
     if (set.size === 0) set.add(1);
     set.add(activeFloor);
     return Array.from(set).sort((a, b) => a - b);
-  }, [allRooms, activeFloor]);
+  }, [buildingRooms, activeFloor]);
 
   const floorRooms = useMemo(
-    () => allRooms.filter((r) => Number(r.floor) === Number(activeFloor)),
-    [allRooms, activeFloor],
+    () => buildingRooms.filter((r) => Number(r.floor) === Number(activeFloor)),
+    [buildingRooms, activeFloor],
   );
 
   const selectedRoom = useMemo(
@@ -119,11 +143,9 @@ export default function HotelMapEditor() {
         kind: r.kind || "room",
       }));
       setHistory({ past: [], present: list, future: [] });
-      if (list.length > 0) {
-        const firstFloor = Number(list[0].floor) || 1;
-        setActiveFloor(firstFloor);
-        setSelectedRoomKey(list[0].clientKey);
-      }
+      const first = list.find(r => (r.buildingId || "main") === initialBuilding.current);
+      setActiveFloor(Number(first?.floor ?? 1));
+      setSelectedRoomKey(first?.clientKey ?? null);
 
       try {
         const rawBg = sessionStorage.getItem("hotel3d.importedBackgrounds");
@@ -135,7 +157,7 @@ export default function HotelMapEditor() {
               img.onload = () => {
                 setBgImagesByFloor((prev) => ({
                   ...prev,
-                  [Number(floorKey)]: {
+                  [floorKey.includes(":") ? floorKey : "main:" + floorKey]: {
                     img,
                     width: info.imageWidth || img.width,
                     height: info.imageHeight || img.height,
@@ -160,13 +182,38 @@ export default function HotelMapEditor() {
     loadRooms();
   }, [loadRooms]);
 
-  useEffect(() => {
-    function onResize() {
-      setViewport({ w: window.innerWidth, h: window.innerHeight });
+  function fitFloor(rooms = floorRooms) {
+    if (!rooms.length) {
+      setStageScale(1);
+      setStagePos({ x: 30, y: 30 });
+      return;
     }
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+    const box = bounds(rooms.flatMap(r => r.points));
+    const scale = Math.max(.01, Math.min(3.5, (canvasWidth-64)/(box.width*pixelsPerMeter),
+      (canvasHeight-64)/(box.height*pixelsPerMeter)));
+    setStageScale(scale);
+    setStagePos({
+      x: canvasWidth/2 - (box.x + box.width/2)*scale*pixelsPerMeter,
+      y: canvasHeight/2 - (box.y + box.height/2)*scale*pixelsPerMeter,
+    });
+  }
+
+  useEffect(() => {
+    if (!loading && canvasWidth>1 && canvasHeight>1) fitFloor();
+  }, [loading, buildingId, activeFloor, canvasWidth, canvasHeight]);
+
+  function arrangeFloor() {
+    const placed = arrangeRooms(floorRooms, .5);
+    const moved = new Map(placed.map(r => [r.clientKey, r]));
+    commitRooms(allRooms.map(r => moved.get(r.clientKey) || r));
+    fitFloor(placed);
+  }
+
+  function finishDrag() {
+    const before = dragStartRef.current;
+    dragStartRef.current = null;
+    if (before) setHistory(prev => ({ past: [...prev.past, before], present: prev.present, future: [] }));
+  }
 
   function commitRooms(nextRooms) {
     setHistory((prev) => ({
@@ -251,7 +298,7 @@ export default function HotelMapEditor() {
 
     const scaleBy = 1.1;
     const nextScale = Math.max(
-      0.3,
+      0.01,
       Math.min(3.5, e.evt.deltaY < 0 ? oldScale * scaleBy : oldScale / scaleBy),
     );
 
@@ -288,6 +335,7 @@ export default function HotelMapEditor() {
     const newRoom = {
       clientKey: newKey,
       name: kind === "corridor" ? `Corridor F${activeFloor}` : `Room ${activeFloor}0${idx}`,
+      buildingId,
       floor: activeFloor,
       kind,
       wallHeight: 3,
@@ -297,7 +345,10 @@ export default function HotelMapEditor() {
       walls: computeWallsFromPoints(defaultPoints),
       amenities: [],
     };
-    commitRooms([...allRooms, newRoom]);
+    const rightEdge = Math.max(0, ...floorRooms.flatMap(r => r.points.map(p => p.x)));
+    const placed = translateRoom(newRoom, rightEdge + .5 - defaultPoints[0].x, .5 - defaultPoints[0].y);
+    commitRooms([...allRooms, placed]);
+    fitFloor([...floorRooms, placed]);
     setSelectedRoomKey(newKey);
     setSelectedWallIdx(null);
     setTool("select");
@@ -340,12 +391,12 @@ export default function HotelMapEditor() {
 
     const nextPpm = pxDist / realMeters;
     const ratio = pixelsPerMeter / nextPpm;
-    setPixelsPerMeter(nextPpm);
+    setScales(prev => ({ ...prev, [backgroundKey]: nextPpm }));
 
     // Rescale current floor rooms to match the calibrated real-world scale
     commitRooms(
       allRooms.map((r) => {
-        if (Number(r.floor) !== Number(activeFloor)) return r;
+        if ((r.buildingId || "main") !== buildingId || Number(r.floor) !== Number(activeFloor)) return r;
         const scaledPts = r.points.map((pt) => ({
           x: Number((pt.x * ratio).toFixed(3)),
           y: Number((pt.y * ratio).toFixed(3)),
@@ -353,6 +404,7 @@ export default function HotelMapEditor() {
         return {
           ...r,
           points: scaledPts,
+          amenities: r.amenities?.map(a => ({...a,x:a.x*ratio,y:a.y*ratio})),
           walls: computeWallsFromPoints(scaledPts, r.walls),
         };
       }),
@@ -373,7 +425,7 @@ export default function HotelMapEditor() {
       img.onload = () => {
         setBgImagesByFloor((prev) => ({
           ...prev,
-          [activeFloor]: { img, width: img.width, height: img.height },
+          [backgroundKey]: { img, width: img.width, height: img.height },
         }));
         showSuccess(`Floor ${activeFloor} reference image loaded.`);
       };
@@ -393,6 +445,16 @@ export default function HotelMapEditor() {
       return;
     }
 
+    for (const r of floorRooms) {
+      const polygon = validatePolygon(r.points,true);
+      const outside = r.amenities?.find(a => !isPointInPolygon(a,r.points));
+      if (!r.name.trim() || !polygon.valid || !computeAreaSqMeters(r.points) || outside) {
+        setSelectedRoomKey(r.clientKey);
+        showError(!r.name.trim() ? "Enter a room name." : r.name + " · " +
+          (polygon.message || (outside ? outside.type + " is outside the room." : "Room area must be positive.")));
+        return;
+      }
+    }
     try {
       setSaving(true);
       const payload = floorRooms.map((r) => ({
@@ -410,20 +472,21 @@ export default function HotelMapEditor() {
       }));
 
       const { data } = await api.post("/api/floorplans/commit", {
+        buildingId,
         rooms: payload,
+        updateAmenityPositions: true,
       });
-      const savedByName = new Map(
-        (data.rooms || []).map((sr) => [`${sr.floor}-${sr.name}`, sr]),
-      );
-
-      setHistory((prev) => ({
-        ...prev,
-        present: prev.present.map((r) => {
-          const match =
-            (data.rooms || []).find((sr) => sr._id === r._id) ||
-            savedByName.get(`${r.floor}-${r.name}`);
-          return match ? { ...match, clientKey: match._id } : r;
-        }),
+      // The commit response is in submission order. Keep the editor's stable keys
+      // even for new rooms, including in undo snapshots, to avoid duplicate saves.
+      const saved = new Map(floorRooms.map((r,i) => [r.clientKey,data.rooms[i]]));
+      const attachIds = snapshot => snapshot.map(r => {
+        const match = saved.get(r.clientKey);
+        return match && !r._id ? { ...r, _id: match._id } : r;
+      });
+      setHistory(prev => ({
+        past: prev.past.map(attachIds),
+        present: attachIds(prev.present),
+        future: prev.future.map(attachIds),
       }));
 
       showSuccess(`Saved Floor ${activeFloor} (${payload.length} structures).`);
@@ -459,47 +522,40 @@ export default function HotelMapEditor() {
   }
 
   const isPanMode = tool === "pan" || spacePressed;
-  const canvasWidth = show3DPreview
-    ? Math.max(360, Math.floor((viewport.w - 310) * 0.56))
-    : Math.max(420, viewport.w - 310);
-  const canvasHeight = Math.max(360, viewport.h - 135);
-  const bgInfo = bgImagesByFloor[activeFloor];
+  const overlaps = useMemo(() => hasOverlap(floorRooms), [floorRooms]);
+  const bgInfo = bgImagesByFloor[backgroundKey];
 
   // Center 3D preview around the floor bounding box
   const floorCenter3D = useMemo(() => {
-    if (floorRooms.length === 0) return { x: 0, z: 0 };
+    if (floorRooms.length === 0) return { x: 0, z: 0, radius: 8 };
     const allPts = floorRooms.flatMap((r) => r.points || []);
-    if (allPts.length === 0) return { x: 0, z: 0 };
+    if (allPts.length === 0) return { x: 0, z: 0, radius: 8 };
     const xs = allPts.map((p) => Number(p.x));
     const ys = allPts.map((p) => Number(p.y));
     return {
       x: (Math.min(...xs) + Math.max(...xs)) / 2,
       z: (Math.min(...ys) + Math.max(...ys)) / 2,
+      radius: Math.hypot((Math.max(...xs)-Math.min(...xs))/2,
+        (Math.max(...ys)-Math.min(...ys))/2, Math.max(1.5,...floorRooms.map(r => (r.wallHeight || 3)-1.5))),
     };
   }, [floorRooms]);
 
   const gridLines = [];
-  for (let gx = -20; gx <= 40; gx += 1) {
-    const px = gx * pixelsPerMeter;
-    gridLines.push(
-      <Line
-        key={`gv-${gx}`}
-        points={[px, -800, px, 1600]}
-        stroke={gx % 2 === 0 ? "#cbd5e1" : "#e2e8f0"}
-        strokeWidth={gx % 2 === 0 ? 1 : 0.6}
-      />,
-    );
-  }
-  for (let gy = -20; gy <= 40; gy += 1) {
-    const py = gy * pixelsPerMeter;
-    gridLines.push(
-      <Line
-        key={`gh-${gy}`}
-        points={[-800, py, 1600, py]}
-        stroke={gy % 2 === 0 ? "#cbd5e1" : "#e2e8f0"}
-        strokeWidth={gy % 2 === 0 ? 1 : 0.6}
-      />,
-    );
+  const unit = snap || .5;
+  const step = unit * pixelsPerMeter;
+  const stride = Math.max(1,Math.ceil(10/(step*stageScale)));
+  const left = -stagePos.x/stageScale, top = -stagePos.y/stageScale;
+  const right = left+canvasWidth/stageScale, bottom = top+canvasHeight/stageScale;
+  for (const vertical of [true,false]) {
+    const start = Math.floor((vertical ? left : top)/(step*stride));
+    const end = Math.ceil((vertical ? right : bottom)/(step*stride));
+    for (let i=start;i<=end;i++) {
+      const pos = i*step*stride;
+      const major = Math.abs(Math.round(pos/pixelsPerMeter)-pos/pixelsPerMeter)<1e-6;
+      gridLines.push(<Line key={String(vertical)+i}
+        points={vertical ? [pos,top,pos,bottom] : [left,pos,right,pos]}
+        stroke={major?"#cbd5e1":"#e2e8f0"} strokeWidth={(major?1:.65)/stageScale}/>);
+    }
   }
 
   return (
@@ -507,7 +563,15 @@ export default function HotelMapEditor() {
       <header className="editor-toolbar">
         <div className="editor-toolbar-group">
           <NavLinks />
-          <span className="editor-title">Hotel 2D Structure Editor</span>
+          <BuildingSelect value={buildingId} disabled={saving || loading} onChange={id => {
+            setParams({ building:id }, { replace:true });
+            setActiveFloor(Number(allRooms.find(r => (r.buildingId || "main") === id)?.floor ?? 1));
+            setSelectedRoomKey(null);
+            setSelectedWallIdx(null);
+            setScalePointsPx([]);
+            setTool("select");
+          }}/>
+          <span className="editor-title">Floor</span>
           <div className="unit-toggle" role="group" aria-label="Select floor">
             {floors.map((fl) => (
               <button
@@ -516,6 +580,7 @@ export default function HotelMapEditor() {
                 className={`unit-btn ${activeFloor === fl ? "is-active" : ""}`}
                 onClick={() => {
                   setActiveFloor(fl);
+                  setScalePointsPx([]);
                   setSelectedRoomKey(null);
                   setSelectedWallIdx(null);
                 }}
@@ -530,12 +595,13 @@ export default function HotelMapEditor() {
               onClick={() => {
                 const nextFloor = Math.max(...floors, 0) + 1;
                 setActiveFloor(nextFloor);
+                setScalePointsPx([]);
               }}
             >
               +
             </button>
           </div>
-          <Link to="/import" className="editor-link">
+          <Link to={"/super-admin/ai-floorplan?building=" + buildingId} className="editor-link">
             Import Plan
           </Link>
         </div>
@@ -593,13 +659,7 @@ export default function HotelMapEditor() {
           >
             + Corridor
           </button>
-          <button
-            type="button"
-            className={`editor-btn ${snapToGrid ? "editor-btn-active" : ""}`}
-            onClick={() => setSnapToGrid((prev) => !prev)}
-          >
-            Snap: {snapToGrid ? "On" : "Off"}
-          </button>
+          <SnapControl value={snap} onChange={setSnap}/>
           <button
             type="button"
             className="editor-btn"
@@ -650,19 +710,16 @@ export default function HotelMapEditor() {
           <button
             type="button"
             className="editor-btn"
-            onClick={() => setStageScale((s) => Math.max(0.3, s / 1.15))}
+            onClick={() => setStageScale((s) => Math.max(0.01, s / 1.15))}
           >
             -
           </button>
           <button
             type="button"
             className="editor-btn"
-            onClick={() => {
-              setStageScale(1);
-              setStagePos({ x: 30, y: 30 });
-            }}
+            onClick={() => fitFloor()}
           >
-            Reset View
+            Fit floor
           </button>
           <button
             type="button"
@@ -683,7 +740,7 @@ export default function HotelMapEditor() {
       </header>
 
       <div className="map-editor-body">
-        <div className="map-canvas-pane">
+        <div className="map-canvas-pane" ref={pane}>
           {tool === "scale" && (
             <div className="map-floating-banner">
               {scalePointsPx.length < 2 ? (
@@ -730,6 +787,7 @@ export default function HotelMapEditor() {
               }}
               onWheel={handleWheel}
               onClick={handleStageClick}
+              onTap={handleStageClick}
               style={{
                 background: "#f8fafc",
                 cursor: isPanMode ? "grab" : tool === "scale" ? "crosshair" : "default",
@@ -750,7 +808,7 @@ export default function HotelMapEditor() {
               </Layer>
 
               <Layer>
-                {floorRooms.map((room) => {
+                {[...floorRooms].sort((a,b) => Number(a===selectedRoom)-Number(b===selectedRoom)).map((room) => {
                   const isSelected = room.clientKey === selectedRoomKey;
                   const pts = room.points || [];
                   const flatPx = pts.flatMap((p) => [
@@ -791,23 +849,11 @@ export default function HotelMapEditor() {
                           const dyM = e.target.y() / pixelsPerMeter;
                           e.target.position({ x: 0, y: 0 });
                           if (Math.hypot(dxM, dyM) < 1e-4) return;
-                          const nextPts = pts.map((p) => ({
-                            x: snapToGrid ? snapMeters(p.x + dxM) : p.x + dxM,
-                            y: snapToGrid ? snapMeters(p.y + dyM) : p.y + dyM,
-                          }));
-                          const base = dragStartRef.current || allRooms;
                           dragStartRef.current = null;
-                          commitRooms(
-                            base.map((item) =>
-                              item.clientKey === room.clientKey
-                                ? {
-                                    ...item,
-                                    points: nextPts,
-                                    walls: computeWallsFromPoints(nextPts, item.walls),
-                                  }
-                                : item,
-                            ),
-                          );
+                          const box = bounds(pts);
+                          const dx = snapMeters(box.x + dxM, snap) - box.x;
+                          const dy = snapMeters(box.y + dyM, snap) - box.y;
+                          updateRoomCommitted(room.clientKey, r => translateRoom(r,dx,dy));
                         }}
                       />
 
@@ -830,9 +876,9 @@ export default function HotelMapEditor() {
                                 b.y * pixelsPerMeter,
                               ]}
                               stroke={wallColor}
-                              strokeWidth={isWallSelected ? 6 : 4}
+                              strokeWidth={(isWallSelected ? 5 : 3) / stageScale}
                               dash={wall.type === "door" ? [10, 6] : undefined}
-                              hitStrokeWidth={16}
+                              hitStrokeWidth={14 / stageScale}
                               onClick={(e) => {
                                 e.cancelBubble = true;
                                 setSelectedRoomKey(room.clientKey);
@@ -861,10 +907,10 @@ export default function HotelMapEditor() {
                               <Circle
                                 x={((a.x + b.x) / 2) * pixelsPerMeter}
                                 y={((a.y + b.y) / 2) * pixelsPerMeter}
-                                radius={5}
+                                radius={5 / stageScale}
                                 fill="#f59e0b"
                                 stroke="#ffffff"
-                                strokeWidth={1.5}
+                                strokeWidth={1.5 / stageScale}
                                 draggable
                                 onDragStart={(e) => {
                                   e.cancelBubble = true;
@@ -873,28 +919,16 @@ export default function HotelMapEditor() {
                                 onDragMove={(e) => {
                                   const mx = e.target.x() / pixelsPerMeter;
                                   const my = e.target.y() / pixelsPerMeter;
-                                  const oldMidX = (a.x + b.x) / 2;
-                                  const oldMidY = (a.y + b.y) / 2;
-                                  const dx = mx - oldMidX;
-                                  const dy = my - oldMidY;
-                                  e.target.position({
-                                    x: mx * pixelsPerMeter,
-                                    y: my * pixelsPerMeter,
-                                  });
+                                  const original = dragStartRef.current.find(r => r.clientKey === room.clientKey);
+                                  const start = original.points[wall.fromIndex], end = original.points[wall.toIndex];
+                                  const midX = (start.x+end.x)/2, midY = (start.y+end.y)/2;
+                                  const dx = start.x===end.x ? snapMeters(mx,snap)-midX : start.y===end.y ? 0 : snapMeters(mx-midX,snap);
+                                  const dy = start.y===end.y ? snapMeters(my,snap)-midY : start.x===end.x ? 0 : snapMeters(my-midY,snap);
+                                  e.target.position({x:(midX+dx)*pixelsPerMeter,y:(midY+dy)*pixelsPerMeter});
                                   updateRoomLive(room.clientKey, (r) => {
-                                    const nextPts = r.points.map((pt, idx) =>
-                                      idx === wall.fromIndex ||
-                                      idx === wall.toIndex
-                                        ? {
-                                            x: snapToGrid
-                                              ? snapMeters(pt.x + dx)
-                                              : pt.x + dx,
-                                            y: snapToGrid
-                                              ? snapMeters(pt.y + dy)
-                                              : pt.y + dy,
-                                          }
-                                        : pt,
-                                    );
+                                    const nextPts = original.points.map((pt, idx) =>
+                                      idx === wall.fromIndex || idx === wall.toIndex
+                                        ? {x: pt.x+dx, y: pt.y+dy} : pt);
                                     return {
                                       ...r,
                                       points: nextPts,
@@ -905,16 +939,7 @@ export default function HotelMapEditor() {
                                     };
                                   });
                                 }}
-                                onDragEnd={() => {
-                                  if (dragStartRef.current) {
-                                    setHistory((prev) => ({
-                                      past: [...prev.past, dragStartRef.current],
-                                      present: prev.present,
-                                      future: [],
-                                    }));
-                                    dragStartRef.current = null;
-                                  }
-                                }}
+                                onDragEnd={finishDrag}
                               />
                             )}
                           </Group>
@@ -923,12 +948,12 @@ export default function HotelMapEditor() {
 
                       {/* Room label */}
                       <Text
-                        x={center.x * pixelsPerMeter - 55}
-                        y={center.y * pixelsPerMeter - 10}
-                        width={110}
+                        x={center.x * pixelsPerMeter - 55 / stageScale}
+                        y={center.y * pixelsPerMeter - 7 / stageScale}
+                        width={110 / stageScale}
                         align="center"
                         text={room.name}
-                        fontSize={13}
+                        fontSize={12 / stageScale}
                         fontStyle="bold"
                         fill="#0f172a"
                         listening={false}
@@ -943,10 +968,10 @@ export default function HotelMapEditor() {
                             key={`v-${room.clientKey}-${pIdx}`}
                             x={pt.x * pixelsPerMeter}
                             y={pt.y * pixelsPerMeter}
-                            radius={6}
+                            radius={6 / stageScale}
                             fill="#2563eb"
                             stroke="#ffffff"
-                            strokeWidth={2}
+                            strokeWidth={2 / stageScale}
                             draggable
                             onDragStart={(e) => {
                               e.cancelBubble = true;
@@ -955,8 +980,9 @@ export default function HotelMapEditor() {
                             onDragMove={(e) => {
                               const rawX = e.target.x() / pixelsPerMeter;
                               const rawY = e.target.y() / pixelsPerMeter;
-                              const nx = snapToGrid ? snapMeters(rawX) : rawX;
-                              const ny = snapToGrid ? snapMeters(rawY) : rawY;
+                              const nx = snapMeters(rawX,snap);
+                              const ny = snapMeters(rawY,snap);
+                              e.target.position({x:nx*pixelsPerMeter,y:ny*pixelsPerMeter});
                               updateRoomLive(room.clientKey, (r) => {
                                 const nextPts = r.points.map((item, idx) =>
                                   idx === pIdx ? { x: nx, y: ny } : item,
@@ -968,16 +994,7 @@ export default function HotelMapEditor() {
                                 };
                               });
                             }}
-                            onDragEnd={() => {
-                              if (dragStartRef.current) {
-                                setHistory((prev) => ({
-                                  past: [...prev.past, dragStartRef.current],
-                                  present: prev.present,
-                                  future: [],
-                                }));
-                                dragStartRef.current = null;
-                              }
-                            }}
+                            onDragEnd={finishDrag}
                           />
                         ))}
                     </Group>
@@ -1043,12 +1060,27 @@ export default function HotelMapEditor() {
               })}
 
               <OrbitControls makeDefault enableDamping enableRotate enableZoom />
+              <PreviewCamera radius={floorCenter3D.radius}/>
             </Canvas>
           </div>
         )}
 
         <aside className="map-inspector-pane">
           <h3>Structure Inspector</h3>
+          {overlaps && <div className="layout-warning">
+            Rooms overlap. Arrange them in rows, then adjust their positions before saving.
+            <button type="button" className="editor-btn" onClick={arrangeFloor}>Arrange floor</button>
+          </div>}
+          {floorRooms.length > 0 && <label className="form-field">
+            <span>Select structure</span>
+            <select value={selectedRoomKey || ""} onChange={e => {
+              setSelectedRoomKey(e.target.value);
+              setSelectedWallIdx(null);
+            }}>
+              <option value="">Choose a room</option>
+              {floorRooms.map(r => <option key={r.clientKey} value={r.clientKey}>{r.name}</option>)}
+            </select>
+          </label>}
 
           {bgInfo?.img && (
             <label className="form-field">
@@ -1086,6 +1118,8 @@ export default function HotelMapEditor() {
                 />
               </label>
 
+              <RoomDimensions room={selectedRoom} apply={next =>
+                updateRoomCommitted(next.clientKey, () => ({...next,walls:computeWallsFromPoints(next.points,next.walls)}))}/>
               <label className="form-field">
                 <span>Type</span>
                 <select
@@ -1168,8 +1202,9 @@ export default function HotelMapEditor() {
 
               {selectedRoom._id && (
                 <Link
-                  to={`/room-editor/${selectedRoom._id}`}
+                  to={`/super-admin/hotel-builder?roomId=${selectedRoom._id}`}
                   className="editor-link"
+                  title="Save floor changes before opening the room editor"
                 >
                   Open Amenity & Detail Editor
                 </Link>

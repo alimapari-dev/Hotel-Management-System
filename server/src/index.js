@@ -107,6 +107,7 @@ io.on("connection", (socket) => {
         if (permissions.has("ops.dining.manage") && (managesIssues(user) || user.role === "chef")) socket.join("kitchen");
         if (["super_admin", "admin", "frontdesk"].includes(user.role)) socket.join("frontdesk");
         if (permissions.has("ops.tickets.read")) {
+          if (user.role === "frontdesk" && permissions.has("ops.tickets.assign")) socket.join("ticket-dispatch");
           if (managesIssues(user)) socket.join("ticket-managers");
           else socket.join(workerTeams(user).flatMap((team) => ["ticket-team:" + team, "ticket-user:" + user.id + ":" + team]));
         }

@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AdminMap from "../components/AdminMap.jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
 import { AuthBar, NavLinks, ReconnectingBanner } from "../components/AuthBar.jsx";
-import RoomMesh, { getRoomBounds } from "../components/RoomMesh.jsx";
+import { getRoomBounds } from "../utils/roomBounds.js";
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
 import { useAuth } from "../utils/auth.jsx";
@@ -17,6 +16,8 @@ import {
   getWalls,
 } from "../utils/roomGeometry.js";
 import { useRoomSocket } from "../utils/useRoomSocket.js";
+
+const OwnerRoomScene = lazy(() => import("../components/OwnerRoomScene.jsx"));
 
 function formatElapsed(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -105,12 +106,15 @@ function computeHotelLayout(rooms, floorFilter) {
   return positioned;
 }
 
-export default function Room3D() {
+export default memo(Room3D);
+
+function Room3D({ adminView = false, onSummaryChange }) {
   const { id: roomId } = useParams();
   const navigate = useNavigate();
   const { isAdmin, canUpdateStatus, isAuthenticated } = useAuth();
   const { showSuccess, showError } = useToast();
 
+  const [buildings, setBuildings] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [issues, setIssues] = useState([]);
   const [catalog, setCatalog] = useState([]);
@@ -133,10 +137,14 @@ export default function Room3D() {
   const [simulationRunning, setSimulationRunning] = useState(false);
   const [togglingSim, setTogglingSim] = useState(false);
 
+  const ticking = !adminView || issues.some(issue => issue.status !== "resolved" &&
+    (issue.room?._id || issue.room) === selectedRoomId);
   useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    if (!ticking) return;
+    setNowMs(Date.now());
+    const timer = setInterval(() => { if (!document.hidden) setNowMs(Date.now()); }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [ticking]);
 
   const loadData = useCallback(
     async ({ silent = false } = {}) => {
@@ -144,13 +152,14 @@ export default function Room3D() {
         if (!silent) setLoading(true);
         setError("");
 
-        const [roomsRes, issuesRes, catalogRes, simRes] = await Promise.all([
+        const [roomsRes, issuesRes, catalogRes, simRes, buildingsRes] = await Promise.all([
           api.get("/api/rooms"),
           api.get("/api/issues", { params: { view: "map", activeOnly: true } }),
           api.get("/api/catalog", { params: { view: "map", activeOnly: true } }),
-          api.get("/api/dashboard/simulation/status").catch(() => ({
+          adminView ? null : api.get("/api/dashboard/simulation/status").catch(() => ({
             data: { running: false },
           })),
+          adminView ? api.get("/api/rooms/buildings") : null,
         ]);
 
         const roomList = Array.isArray(roomsRes.data) ? roomsRes.data : [];
@@ -158,9 +167,10 @@ export default function Room3D() {
         const catalogList = Array.isArray(catalogRes.data) ? catalogRes.data : [];
 
         setRooms(roomList);
+        if (buildingsRes) setBuildings(buildingsRes.data);
         setIssues(issueList);
         setCatalog(catalogList);
-        setSimulationRunning(Boolean(simRes.data?.running));
+        setSimulationRunning(Boolean(simRes?.data?.running));
 
         if (roomId) {
           setSelectedRoomId(roomId);
@@ -188,7 +198,7 @@ export default function Room3D() {
         if (!silent) setLoading(false);
       }
     },
-    [roomId, showError],
+    [adminView, roomId, showError],
   );
 
   useEffect(() => {
@@ -213,8 +223,22 @@ export default function Room3D() {
     }
   }
 
-  const { isReconnecting } = useRoomSocket({
+  const { isConnected, isReconnecting } = useRoomSocket({
+    onActivityNew: (activity) => {
+      onSummaryChange?.();
+      if (adminView && ["room_created", "room_updated", "amenity_status"].includes(activity?.type)) {
+        loadData({ silent: true });
+      }
+    },
+    onSessionReady: onSummaryChange,
+    onStaffChanged: onSummaryChange,
+    onIssueQueueChanged: onSummaryChange,
+    onStayChanged: () => {
+      onSummaryChange?.();
+      if (adminView) loadData({ silent: true });
+    },
     onStatusChanged: ({ roomId: changedId, status }) => {
+      onSummaryChange?.();
       setRooms((prev) =>
         prev.map((item) =>
           item._id === changedId ? { ...item, status } : item,
@@ -252,15 +276,31 @@ export default function Room3D() {
     onIssueEscalated: ({ message }) => {
       showError(message || "An issue was escalated!");
     },
-    onRoomIssuesChanged: refreshRoomAlerts,
+    onRoomIssuesChanged: () => { refreshRoomAlerts(); onSummaryChange?.(); },
     onFloorplanUpdated: () => {
+      onSummaryChange?.();
       loadData({ silent: true });
     },
     onReconnect: async () => {
+      onSummaryChange?.();
       await loadData({ silent: true });
       showSuccess("Reconnected. Map synced.");
     },
   });
+
+  useEffect(() => {
+    if (!adminView) return;
+    // Some room edits (e.g. archiving) do not emit a floorplan event.
+    const refresh = () => {
+      if (!document.hidden) loadData({ silent: true });
+    };
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [adminView, loadData]);
 
   const floorsAvailable = useMemo(() => {
     const set = new Set(rooms.map((r) => Number(r.floor) || 1));
@@ -278,11 +318,12 @@ export default function Room3D() {
   }, [rooms, roomId, selectedRoomId]);
 
   const visibleLayout = useMemo(() => {
+    if (adminView) return [];
     if (roomId) {
       return activeRoom ? [{ room: activeRoom, position: [0, 0, 0] }] : [];
     }
     return computeHotelLayout(rooms, floorFilter);
-  }, [roomId, activeRoom, rooms, floorFilter]);
+  }, [adminView, roomId, activeRoom, rooms, floorFilter]);
 
   const openIssuesByRoom = useMemo(() => {
     const map = new Map();
@@ -388,6 +429,96 @@ export default function Room3D() {
   const reportRoomAmenities = Array.isArray(reportTargetRoom?.amenities)
     ? reportTargetRoom.amenities
     : [];
+
+  const reportForm = showReportModal && (
+        <form className="report-drawer panel-card" onSubmit={handleReportSubmit}>
+          <div className="login-header">
+            <h3>Raise Room Ticket</h3>
+            <button
+              type="button"
+              className="wall-popover-close"
+              onClick={() => setShowReportModal(false)}
+            >
+              ×
+            </button>
+          </div>
+          <label className="form-field">
+            <span>Room</span>
+            <select
+              value={reportRoomId}
+              onChange={(e) => {
+                setReportRoomId(e.target.value);
+                setReportAmenity("");
+              }}
+            >
+              {rooms.map((r) => (
+                <option key={r._id} value={r._id}>
+                  {buildings.length > 1 && buildings.find(b => b._id === (r.buildingId || "main"))?.name + " · "}{r.name} (Floor {r.floor})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field">
+            <span>Issue Topic</span>
+            <select
+              value={reportCatalogId}
+              onChange={(e) => setReportCatalogId(e.target.value)}
+            >
+              {catalog.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.category} — {c.issue} ({c.severity})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field">
+            <span>Amenity (optional)</span>
+            <select
+              value={reportAmenity}
+              onChange={(e) => setReportAmenity(e.target.value)}
+            >
+              <option value="">General room issue</option>
+              {reportRoomAmenities.map((a, i) => (
+                <option key={`${a.type}-${i}`} value={a.type}>
+                  {a.type}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field">
+            <span>Note</span>
+            <input
+              type="text"
+              placeholder="Optional note…"
+              value={reportNote}
+              onChange={(e) => setReportNote(e.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="status-nav-link"
+            disabled={submittingIssue || !reportRoomId || !reportCatalogId}
+          >
+            {submittingIssue ? "Submitting…" : "Raise Ticket"}
+          </button>
+        </form>
+      );
+
+  if (adminView) return <AdminMap dashboard={Boolean(onSummaryChange)}
+    buildings={buildings} rooms={rooms} alerts={openIssuesByRoom} connected={isConnected}
+    loading={loading} error={error} reload={() => loadData()}
+    activeId={selectedRoomId} select={setSelectedRoomId}
+    changeStatus={handleStatusChange} updating={updatingStatus}
+    resolve={handleResolveTicket} resolving={resolvingId}
+    elapsed={ticket => formatElapsed(nowMs - Date.parse(ticket.startedAt || ticket.createdAt))}
+    reportForm={reportForm} report={id => {
+      if (id) {
+        setReportRoomId(id);
+        setReportAmenity("");
+      }
+      setShowReportModal(Boolean(id));
+    }}
+  />;
 
   const cameraPos = roomId
     ? (() => {
@@ -505,79 +636,7 @@ export default function Room3D() {
         </div>
       </header>
 
-      {showReportModal && (
-        <form className="report-drawer panel-card" onSubmit={handleReportSubmit}>
-          <div className="login-header">
-            <h3>Raise Room Ticket</h3>
-            <button
-              type="button"
-              className="wall-popover-close"
-              onClick={() => setShowReportModal(false)}
-            >
-              ×
-            </button>
-          </div>
-          <label className="form-field">
-            <span>Room</span>
-            <select
-              value={reportRoomId}
-              onChange={(e) => {
-                setReportRoomId(e.target.value);
-                setReportAmenity("");
-              }}
-            >
-              {rooms.map((r) => (
-                <option key={r._id} value={r._id}>
-                  {r.name} (Floor {r.floor})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Issue Topic</span>
-            <select
-              value={reportCatalogId}
-              onChange={(e) => setReportCatalogId(e.target.value)}
-            >
-              {catalog.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.category} — {c.issue} ({c.severity})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Amenity (optional)</span>
-            <select
-              value={reportAmenity}
-              onChange={(e) => setReportAmenity(e.target.value)}
-            >
-              <option value="">General room issue</option>
-              {reportRoomAmenities.map((a, i) => (
-                <option key={`${a.type}-${i}`} value={a.type}>
-                  {a.type}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Note</span>
-            <input
-              type="text"
-              placeholder="Optional note…"
-              value={reportNote}
-              onChange={(e) => setReportNote(e.target.value)}
-            />
-          </label>
-          <button
-            type="submit"
-            className="status-nav-link"
-            disabled={submittingIssue || !reportRoomId || !reportCatalogId}
-          >
-            {submittingIssue ? "Submitting…" : "Raise Ticket"}
-          </button>
-        </form>
-      )}
+      {reportForm}
 
       {loading ? (
         <div className="room-3d-state">Loading 3D map…</div>
@@ -598,47 +657,8 @@ export default function Room3D() {
         </div>
       ) : (
         <>
-          <Canvas
-            shadows
-            camera={{ position: cameraPos, fov: 45 }}
-            onPointerMissed={() => {
-              if (!roomId) setSelectedRoomId(null);
-              setSelectedIssue(null);
-            }}
-          >
-            <color attach="background" args={["#141017"]} />
-            <ambientLight intensity={0.65} />
-            <directionalLight position={[14, 22, 14]} intensity={1.1} castShadow />
-            <gridHelper args={[48, 48, "#3a2f43", "#221b27"]} position={[0, -0.01, 0]} />
-
-            {visibleLayout.map(({ room: r, position }) => (
-              <RoomMesh
-                key={r._id}
-                room={r}
-                position={position}
-                selected={activeRoom?._id === r._id && Boolean(selectedRoomId || roomId)}
-                openIssues={openIssuesByRoom.get(String(r._id)) || []}
-                onToggleSelect={(clicked) => {
-                  setSelectedIssue(null);
-                  setSelectedRoomId((prev) =>
-                    prev === clicked._id && !roomId ? null : clicked._id,
-                  );
-                }}
-                onSelectIssue={(issueItem) => {
-                  setSelectedIssue(issueItem);
-                  setSelectedRoomId(String(issueItem.room?._id || issueItem.room));
-                }}
-              />
-            ))}
-
-            <OrbitControls
-              makeDefault
-              enableDamping
-              enableRotate
-              enableZoom
-              target={[0, roomId ? (Number(activeRoom?.wallHeight) || 3) / 2 : 2, 0]}
-            />
-          </Canvas>
+          <OwnerRoomScene {...{cameraPos, roomId, visibleLayout, activeRoom, selectedRoomId,
+            openIssuesByRoom, setSelectedRoomId, setSelectedIssue}} />
 
           <aside className="room-3d-legend" aria-label="Room status colors">
             <span className="legend-item room-3d-legend-item">

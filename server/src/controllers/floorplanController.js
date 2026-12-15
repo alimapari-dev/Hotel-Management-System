@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import FloorPlanLayout from "../models/FloorPlanLayout.js";
+import { buildingExists, buildingFilter } from "../models/Building.js";
 import Room from "../models/Room.js";
 import {
   analyzeFloorplanImage,
@@ -67,13 +68,21 @@ export async function commitFloorplanRooms(req, res) {
   }
 
   try {
+    const { buildingId = "main" } = req.body;
+    if (!await buildingExists(buildingId)) return res.status(400).json({ error: "Unknown building." });
+    const scope = buildingFilter(buildingId);
+    const ids = [...new Set(items.map(r => r?.linkedRoomId || r?._id).filter(Boolean))];
+    if (ids.some(id => !mongoose.isObjectIdOrHexString(id)) ||
+        (ids.length && await Room.countDocuments({ _id: { $in: ids }, ...scope }) !== ids.length)) {
+      return res.status(409).json({ error: "A linked room is missing or belongs to another building. Reload the layout." });
+    }
     const savedRooms = [];
 
     for (const item of items) {
       const name = typeof item?.name === "string" ? item.name.trim() : "";
       const floor = Number(item?.floor ?? 1);
       const kind = item?.kind === "corridor" ? "corridor" : "room";
-      const wallHeight = Number(item?.wallHeight ?? 3) > 0 ? Number(item.wallHeight) : 3;
+      const wallHeight = Number(item?.wallHeight) > 0 ? Number(item.wallHeight) : 3;
       const points = Array.isArray(item?.points)
         ? item.points.map((pt) => ({ x: Number(pt.x), y: Number(pt.y) }))
         : [];
@@ -106,15 +115,30 @@ export async function commitFloorplanRooms(req, res) {
       let saved;
       const targetId = item?.linkedRoomId || item?._id;
       if (targetId && mongoose.isValidObjectId(targetId)) {
-        saved = await Room.findByIdAndUpdate(targetId, payload, {
+        const filter = { _id: targetId, ...scope };
+        // Only the floor editor moves furniture with its room. Never overwrite live
+        // condition reports or apply coordinates to a changed list of amenities.
+        if (req.body.updateAmenityPositions === true && Array.isArray(item.amenities)) {
+          filter.amenities = { $size: item.amenities.length };
+          item.amenities.forEach(({ type, x, y }, index) => {
+            filter[`amenities.${index}.type`] = type;
+            payload[`amenities.${index}.x`] = x;
+            payload[`amenities.${index}.y`] = y;
+          });
+        }
+        saved = await Room.findOneAndUpdate(filter, payload, {
           new: true,
           runValidators: true,
         });
+        if (!saved) {
+          return res.status(409).json({ error: `"${name}" changed. Reload the floor before saving again.` });
+        }
       }
 
       if (!saved) {
         saved = await Room.create({
           ...payload,
+          buildingId,
           amenities: Array.isArray(item?.amenities) ? item.amenities : [],
           status: item?.status || "ready",
         });
@@ -124,19 +148,19 @@ export async function commitFloorplanRooms(req, res) {
     }
 
     const floorsTouched = Array.from(
-      new Set(savedRooms.map((r) => Number(r.floor || 1))),
+      new Set(savedRooms.map((r) => Number(r.floor ?? 1))),
     );
     for (const floorNum of floorsTouched) {
       await FloorPlanLayout.findOneAndUpdate(
         { floorNumber: floorNum },
-        {
+        { [buildingId === "main" ? "$set" : "$setOnInsert"]: {
           floorNumber: floorNum,
           label: `Floor ${floorNum}`,
           published: true,
           publishedAt: new Date(),
           publishedBy: req.user?.name || "Super Admin",
           sourceType: "ai_hybrid",
-        },
+        } },
         { upsert: true, new: true },
       );
     }

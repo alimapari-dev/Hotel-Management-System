@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import PortalLayout from "../components/PortalLayout.jsx";
 import { useToast } from "../components/ToastProvider.jsx";
 import { api, getApiErrorMessage } from "../utils/api.js";
@@ -29,7 +30,7 @@ export default function AdminStaff({ portal = "admin" }) {
 
   const loadStaffAndTasks = useCallback(async () => {
     try {
-      const reqs = [api.get("/api/issues?activeOnly=true")];
+      const reqs = [api.get("/api/issues?activeOnly=true&view=dispatch")];
       if (isAdmin) {
         reqs.push(api.get("/api/admin/staff"));
       }
@@ -164,7 +165,10 @@ export default function AdminStaff({ portal = "admin" }) {
                     {ticket.imageUrl && /^data:image\/(webp|jpeg|png);base64,/.test(ticket.imageUrl) &&
                       <a href={ticket.imageUrl} download="ticket-photo">Download reported photo</a>}
                   </div>
-                  {next && <div className="row-actions">
+                  <div className="row-actions">
+                    {portal === "admin" && (isAdmin || user.role === "frontdesk") && <Link className="btn-ghost-sm"
+                      to={"/admin/tickets?ticket=" + ticket._id}>{ticket.assignedTo ? "Review assignment" : "Assign staff"}</Link>}
+                    {next && <>
                     {next[0] === "resolved" && (ticket.stay || ticket.isGuestReport) && <label>
                       Guest-visible resolution
                       <textarea maxLength={2000} value={resolution[ticket._id] || ""} onChange={(event) =>
@@ -172,7 +176,8 @@ export default function AdminStaff({ portal = "admin" }) {
                     </label>}
                     <button type="button" className="btn-primary-sm" disabled={Boolean(busy)}
                       onClick={() => updateTaskStatus(ticket, next[0])}>{next[1]}</button>
-                  </div>}
+                    </>}
+                  </div>
                 </div>
               );
             })}

@@ -80,6 +80,7 @@ const amenitySchema = new mongoose.Schema(
 
 const roomSchema = new mongoose.Schema(
   {
+    buildingId: { type: String, default: "main", index: true },
     name: {
       type: String,
       required: true,

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { SnapControl, usePaneSize } from "../components/BuilderTools.jsx";
+import BuildingSelect from "../components/BuildingSelect.jsx";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Circle,
   Group,
@@ -17,8 +19,6 @@ import { useAuth } from "../utils/auth.jsx";
 import {
   AMENITY_CATALOG,
   AMENITY_STATUS_OPTIONS,
-  MAJOR_GRID_PX,
-  MINOR_GRID_PX,
   PIXELS_PER_METER,
   WALL_TYPE_OPTIONS,
   computeAreaSqMeters,
@@ -45,12 +45,6 @@ const INITIAL_SHAPE = {
   amenities: [],
 };
 
-function getViewportSize() {
-  return {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  };
-}
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -85,7 +79,8 @@ function getAmenityStatusColor(status) {
 }
 
 export default function RoomEditor() {
-  const { id: roomId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const roomId = params.get("roomId");
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
   const { showSuccess, showError } = useToast();
@@ -96,22 +91,30 @@ export default function RoomEditor() {
     present: INITIAL_SHAPE,
     future: [],
   });
-  const [roomName, setRoomName] = useState("");
-  const [floor, setFloor] = useState("1");
   const [isLoadingRoom, setIsLoadingRoom] = useState(Boolean(roomId));
+  const [roomName, setRoomName] = useState("");
+  const [buildingId, setBuildingId] = useState(params.get("building") || "main");
+  useEffect(() => {
+    if (buildingId && !isLoadingRoom && params.get("building") !== buildingId) {
+      const next = new URLSearchParams(params);
+      next.set("building",buildingId);
+      setParams(next,{replace:true});
+    }
+  }, [buildingId, isLoadingRoom, params, setParams]);
+  const [floor, setFloor] = useState("1");
   const [isSaving, setIsSaving] = useState(false);
 
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [selectedWallIndex, setSelectedWallIndex] = useState(null);
   const [selectedAmenityIndex, setSelectedAmenityIndex] = useState(null);
   const [unit, setUnit] = useState("m");
-  const [snapToGrid, setSnapToGrid] = useState(false);
+  const [snapToGrid, setSnapToGrid] = useState(0);
   const [editingWallIndex, setEditingWallIndex] = useState(null);
   const [draftLength, setDraftLength] = useState("");
   const [initialDraftLength, setInitialDraftLength] = useState("");
   const [inputError, setInputError] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
-  const [stageSize, setStageSize] = useState(getViewportSize);
+
 
   const [pixelsPerMeter, setPixelsPerMeter] = useState(PIXELS_PER_METER);
   const [bgImage, setBgImage] = useState(null);
@@ -121,6 +124,7 @@ export default function RoomEditor() {
   const [scaleDistanceMeters, setScaleDistanceMeters] = useState("");
 
   const canvasWrapRef = useRef(null);
+  const origin = useRef({x:0,y:0});
   const fileInputRef = useRef(null);
   const dragStartShapeRef = useRef(null);
   const lengthInputRef = useRef(null);
@@ -139,14 +143,12 @@ export default function RoomEditor() {
   const invalidWallSet = new Set(validation.invalidWallIndices);
   const duplicatePointSet = new Set(validation.duplicatePointIndices);
 
-  useEffect(() => {
-    function handleResize() {
-      setStageSize(getViewportSize());
-    }
-
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  const paneRef = useRef(null);
+  const paneSize = usePaneSize(paneRef);
+  const stageSize = {
+    width: Math.max(paneSize.width, ...points.map(p => p.x * pixelsPerMeter + 80)),
+    height: Math.max(paneSize.height, ...points.map(p => p.y * pixelsPerMeter + 80)),
+  };
 
   useEffect(() => {
     let active = true;
@@ -189,7 +191,18 @@ export default function RoomEditor() {
               }))
           : [];
 
+        // Work in local coordinates, keeping distant and negative floor positions
+        // editable without allocating a canvas the size of the entire hotel.
+        origin.current = {
+          x: Math.floor(Math.min(...loadedPoints.map(p => p.x))) - 1,
+          y: Math.floor(Math.min(...loadedPoints.map(p => p.y))) - 1,
+        };
+        for (const p of [...loadedPoints,...loadedAmenities]) {
+          p.x -= origin.current.x;
+          p.y -= origin.current.y;
+        }
         setRoomName(data.name || "");
+        setBuildingId(data.buildingId || "main");
         setFloor(data.floor !== undefined ? String(data.floor) : "1");
         setHistory({
           past: [],
@@ -314,8 +327,8 @@ export default function RoomEditor() {
       return { x: rawX, y: rawY };
     }
     return {
-      x: clamp(snapMeters(rawX), 0, stageSize.width / pixelsPerMeter),
-      y: clamp(snapMeters(rawY), 0, stageSize.height / pixelsPerMeter),
+      x: clamp(snapMeters(rawX,snapToGrid), 0, stageSize.width / pixelsPerMeter),
+      y: clamp(snapMeters(rawY,snapToGrid), 0, stageSize.height / pixelsPerMeter),
     };
   }
 
@@ -403,6 +416,7 @@ export default function RoomEditor() {
       return;
     }
 
+    if (isClosed) return;
     const nextPoint = toMetersPoint(pointer.x, pointer.y);
     const nextPoints = [...points, nextPoint];
     commitShape({
@@ -490,6 +504,7 @@ export default function RoomEditor() {
   }
 
   function handleStartNewRoom() {
+    origin.current = {x:0,y:0};
     setRoomName("");
     setFloor("1");
     setHistory({ past: [], present: INITIAL_SHAPE, future: [] });
@@ -499,7 +514,7 @@ export default function RoomEditor() {
     setEditingWallIndex(null);
     setInputError("");
     setSaveStatus("");
-    navigate("/room-editor");
+    navigate("/super-admin/hotel-builder?tab=room&building=" + buildingId);
   }
 
   function handleWallTypeChange(wall, nextType) {
@@ -654,6 +669,11 @@ export default function RoomEditor() {
       return;
     }
 
+    const outside = amenities.find(a => !isPointInPolygon(a, points));
+    if (outside) {
+      setInputError("Move " + outside.type + " inside the room before saving.");
+      return;
+    }
     const trimmedName = roomName.trim();
     if (!trimmedName) {
       const msg = "Room name is required.";
@@ -673,8 +693,9 @@ export default function RoomEditor() {
 
     const payload = {
       name: trimmedName,
+      buildingId,
       floor: numericFloor,
-      points: points.map(({ x, y }) => ({ x, y })),
+      points: points.map(({ x, y }) => ({ x: x + origin.current.x, y: y + origin.current.y })),
       walls: walls.map((wall) => ({
         fromIndex: wall.startIndex,
         toIndex: wall.endIndex,
@@ -683,8 +704,8 @@ export default function RoomEditor() {
       })),
       amenities: amenities.map((item) => ({
         type: item.type,
-        x: item.x,
-        y: item.y,
+        x: item.x + origin.current.x,
+        y: item.y + origin.current.y,
         rotation: item.rotation || 0,
         status: item.status || "working",
       })),
@@ -705,7 +726,7 @@ export default function RoomEditor() {
       showSuccess(msg);
 
       if (!roomId && savedRoom?._id) {
-        navigate(`/room-editor/${savedRoom._id}`, { replace: true });
+        navigate(`/super-admin/hotel-builder?roomId=${savedRoom._id}`, { replace: true });
       }
     } catch (err) {
       const msg = getApiErrorMessage(err, "Failed to save room.");
@@ -795,22 +816,24 @@ export default function RoomEditor() {
 
   let bgPlacement = null;
   if (bgImage) {
-    const availW = Math.max(240, stageSize.width - 280);
-    const availH = Math.max(240, stageSize.height - 170);
+    const availW = Math.max(240, stageSize.width - 40);
+    const availH = Math.max(240, stageSize.height - 40);
     const ratio = Math.min(availW / bgImage.width, availH / bgImage.height, 1);
     const drawW = bgImage.width * ratio;
     const drawH = bgImage.height * ratio;
     bgPlacement = {
-      x: 240 + (availW - drawW) / 2,
-      y: 120 + (availH - drawH) / 2,
+      x: 20 + (availW - drawW) / 2,
+      y: 20 + (availH - drawH) / 2,
       width: drawW,
       height: drawH,
     };
   }
 
+  const cell = (snapToGrid || .5)*pixelsPerMeter;
+  const gridStep = cell*Math.max(1,Math.ceil(8/cell));
   const verticalLines = [];
-  for (let x = 0; x <= stageSize.width; x += MINOR_GRID_PX) {
-    const isMajor = x % MAJOR_GRID_PX === 0;
+  for (let x = 0; x <= stageSize.width; x += gridStep) {
+    const isMajor = Math.abs(x/pixelsPerMeter - Math.round(x/pixelsPerMeter)) < 1e-6;
     verticalLines.push(
       <Line
         key={`v-${x}`}
@@ -822,8 +845,8 @@ export default function RoomEditor() {
   }
 
   const horizontalLines = [];
-  for (let y = 0; y <= stageSize.height; y += MINOR_GRID_PX) {
-    const isMajor = y % MAJOR_GRID_PX === 0;
+  for (let y = 0; y <= stageSize.height; y += gridStep) {
+    const isMajor = Math.abs(y/pixelsPerMeter - Math.round(y/pixelsPerMeter)) < 1e-6;
     horizontalLines.push(
       <Line
         key={`h-${y}`}
@@ -879,6 +902,7 @@ export default function RoomEditor() {
               setSaveStatus("");
             }}
           />
+          <BuildingSelect value={buildingId} onChange={setBuildingId} disabled={isLoadingRoom}/>
           <label className="editor-floor-field">
             <span>Floor</span>
             <input
@@ -978,14 +1002,7 @@ export default function RoomEditor() {
               Clear image
             </button>
           )}
-          <button
-            type="button"
-            className={`editor-btn ${snapToGrid ? "editor-btn-active" : ""}`}
-            aria-pressed={snapToGrid}
-            onClick={() => setSnapToGrid((prev) => !prev)}
-          >
-            Snap: {snapToGrid ? "On" : "Off"}
-          </button>
+          <SnapControl value={snapToGrid} onChange={setSnapToGrid}/>
 
           <button
             type="button"
@@ -1201,6 +1218,8 @@ export default function RoomEditor() {
         </div>
       </aside>
 
+      <div className="room-canvas-pane" ref={paneRef}>
+      <div style={{position:"relative",width:stageSize.width,height:stageSize.height}}>
       <div
         ref={canvasWrapRef}
         className="editor-canvas-wrap"
@@ -1391,7 +1410,7 @@ export default function RoomEditor() {
                   hitStrokeWidth={12}
                   draggable
                   dragBoundFunc={(pos) => {
-                    const snapStepPx = 0.5 * pixelsPerMeter;
+                    const snapStepPx = snapToGrid * pixelsPerMeter;
                     const rawX = snapToGrid
                       ? Math.round(pos.x / snapStepPx) * snapStepPx
                       : pos.x;
@@ -1482,7 +1501,7 @@ export default function RoomEditor() {
               className={`wall-label-btn ${isInvalidWall ? "wall-label-btn-invalid" : ""}`}
               style={{
                 left: `${clamp(wall.midPx.x, 48, stageSize.width - 48)}px`,
-                top: `${clamp(wall.midPx.y, 128, stageSize.height - 24)}px`,
+                top: `${clamp(wall.midPx.y, 24, stageSize.height - 24)}px`,
               }}
               onClick={() => openWallEditor(wall)}
               title="Click label to edit wall length, or click wall line to change wall type"
@@ -1505,7 +1524,7 @@ export default function RoomEditor() {
             className="wall-length-form"
             style={{
               left: `${clamp(editingWall.midPx.x, 80, stageSize.width - 80)}px`,
-              top: `${clamp(editingWall.midPx.y, 128, stageSize.height - 28)}px`,
+              top: `${clamp(editingWall.midPx.y, 24, stageSize.height - 28)}px`,
             }}
             onSubmit={handleLengthSubmit}
           >
@@ -1530,7 +1549,7 @@ export default function RoomEditor() {
             className="wall-type-popover"
             style={{
               left: `${clamp(selectedWall.midPx.x, 110, stageSize.width - 110)}px`,
-              top: `${clamp(selectedWall.midPx.y, 128, stageSize.height - 32)}px`,
+              top: `${clamp(selectedWall.midPx.y, 24, stageSize.height - 32)}px`,
             }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -1560,6 +1579,8 @@ export default function RoomEditor() {
             </button>
           </div>
         )}
+      </div>
+      </div>
       </div>
     </div>
   );

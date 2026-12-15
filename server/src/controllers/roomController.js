@@ -8,6 +8,7 @@ import Room, {
 } from "../models/Room.js";
 import Stay from "../models/Stay.js";
 import { recordActivity } from "../utils/activityFeed.js";
+import { buildingExists } from "../models/Building.js";
 import { recordAudit } from "../utils/permissions.js";
 import { emitManagementEvent } from "../utils/socketEmitter.js";
 import { guestRoomFields } from "../utils/guestResponses.js";
@@ -271,6 +272,10 @@ export async function createRoom(req, res) {
 
   try {
     const roomType = typeof req.body?.roomType === "string" ? req.body.roomType.trim() : undefined;
+    if (req.body.buildingId !== undefined) {
+      if (!await buildingExists(req.body.buildingId)) return res.status(400).json({ error: "Unknown building." });
+      data.buildingId = req.body.buildingId;
+    }
     const room = await Room.create({
       ...data,
       ...(roomType ? { roomType } : {}),
@@ -306,6 +311,10 @@ export async function updateRoom(req, res) {
 
   try {
     const roomType = typeof req.body?.roomType === "string" ? req.body.roomType.trim() : undefined;
+    if (req.body.buildingId !== undefined) {
+      if (!await buildingExists(req.body.buildingId)) return res.status(400).json({ error: "Unknown building." });
+      data.buildingId = req.body.buildingId;
+    }
     const room = await Room.findByIdAndUpdate(
       id,
       { ...data, ...(roomType ? { roomType } : {}) },
@@ -443,6 +452,7 @@ export async function duplicateRoom(req, res) {
     }));
 
     const created = await Room.create({
+      buildingId: src.buildingId || "main",
       name: newName,
       floor: Number.isFinite(targetFloor) ? targetFloor : src.floor,
       points: offsetPoints,
@@ -461,6 +471,7 @@ export async function duplicateRoom(req, res) {
       resourceId: created._id,
       summary: `Duplicated ${src.name} as ${created.name} (Floor ${created.floor})`,
     });
+    req.app.get("io")?.to("management").emit("floorplan:updated", {});
     return res.status(201).json(created);
   } catch (error) {
     return res.status(500).json({ error: error.message || "Failed to duplicate room." });
@@ -505,6 +516,7 @@ export async function archiveRoom(req, res) {
       resourceId: room._id,
       summary: `${archived ? "Archived" : "Restored"} ${room.name}`,
     });
+    req.app.get("io")?.to("management").emit("floorplan:updated", {});
     return res.json(room);
   } catch (error) {
     return res.status(500).json({ error: error.message || "Failed to update archive state." });
@@ -544,6 +556,7 @@ export async function deleteRoom(req, res) {
       resourceId: id,
       summary: `Deleted ${room.name} (Floor ${room.floor})`,
     });
+    req.app.get("io")?.to("management").emit("floorplan:updated", {});
     return res.json({ deleted: true, id });
   } catch (error) {
     return res.status(500).json({ error: error.message || "Failed to delete room." });

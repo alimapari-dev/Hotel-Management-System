@@ -81,7 +81,7 @@ function PlacePanorama({ id, owner }) {
   if (asset.error) return <p>The panorama is unavailable. The gallery is still available below.</p>;
   return (
     <Suspense fallback={<p role="status">Opening the 360° view…</p>}>
-      <Panorama url={asset.url} />
+      <Panorama url={asset.url} zoomable={!owner} />
     </Suspense>
   );
 }

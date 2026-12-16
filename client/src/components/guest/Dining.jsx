@@ -53,6 +53,7 @@ export function Dining(props) {
 function Menu({ food, menu, post, offline }) {
   const [diet, filter] = useState("all");
   const [selected, pick] = useState("");
+  const [review, setReview] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const attempt = useRef(null);
@@ -70,9 +71,15 @@ function Menu({ food, menu, post, offline }) {
   const dish = dishes.find((d) => d._id === selected && d.available !== false);
   async function submit(e) {
     e.preventDefault();
-    setBusy(true);
+    if (busy || closed || offline || (!custom && !dish)) return;
     setError("");
     const inputs = Object.fromEntries(new FormData(e.currentTarget));
+    const details = { ...inputs, name: custom ? inputs.customRequestText : dish.name, selected, allergens: dish?.allergens };
+    if (!review || JSON.stringify(details) !== JSON.stringify(review)) {
+      setReview(details);
+      return;
+    }
+    setBusy(true);
     try {
       const result = await post(
         "/api/dining/preorders",
@@ -109,6 +116,7 @@ function Menu({ food, menu, post, offline }) {
               aria-pressed={diet === key}
               onClick={() => {
                 filter(key);
+                setReview(null);
                 pick("");
               }}
             >
@@ -123,7 +131,7 @@ function Menu({ food, menu, post, offline }) {
             disabled={d.available === false || closed}
             key={d._id}
             aria-pressed={selected === d._id}
-            onClick={() => pick(d._id)}
+            onClick={() => { setReview(null); pick(d._id); }}
           >
             {d.imageUrl && (
               <img
@@ -147,7 +155,7 @@ function Menu({ food, menu, post, offline }) {
           </button>
         ))}
       </div>
-      <form className="lr-record" onSubmit={submit}>
+      <form className="lr-record" onSubmit={submit} onChange={() => setReview(null)}>
         <h2>Preorder a meal</h2>
         <p>
           {windows.length ? "Order during " + windows.map(({ start, end }) => start + "–" + end).join(", ") :
@@ -159,10 +167,10 @@ function Menu({ food, menu, post, offline }) {
         ) : (
           <>
             <div className="lr-chips">
-              <button type="button" aria-pressed={!custom} onClick={() => pick("")}>
+              <button type="button" aria-pressed={!custom} onClick={() => { setReview(null); pick(""); }}>
                 Buffet dish
               </button>
-              {menu.allowCustom && <button type="button" aria-pressed={custom} onClick={() => pick("custom")}>
+              {menu.allowCustom && <button type="button" aria-pressed={custom} onClick={() => { setReview(null); pick("custom"); }}>
                 Custom request
               </button>}
             </div>
@@ -197,8 +205,15 @@ function Menu({ food, menu, post, offline }) {
               <textarea name="allergyInfo" maxLength={1000} />
             </label>
             {error && <p role="alert">{error}</p>}
+            {review && <section aria-live="polite">
+              <h3>Review your meal</h3>
+              <p>{review.servings} × {review.name} · {review.requestedTime}</p>
+              {review.allergens && <p>Listed allergens · {review.allergens}</p>}
+              {review.dietaryNotes && <p>{review.dietaryNotes}</p>}
+              {review.allergyInfo && <p>Allergies · {review.allergyInfo}</p>}
+            </section>}
             <button className="lr-primary" disabled={busy || offline || (!custom && !dish)}>
-              {busy ? "Sending…" : "Send preorder"}
+              {busy ? "Sending…" : review ? "Confirm preorder" : "Review preorder"}
             </button>
           </>
         )}
@@ -258,6 +273,8 @@ export function Orders({ food, errors, post, offline }) {
             </p>
           )}
           {o.declineReason && <p>{o.declineReason}</p>}
+          {o.readyAt && <p>Ready at {new Date(o.readyAt).toLocaleTimeString()}</p>}
+          <Link className="lr-link" to="/guest/dining">Order another item separately</Link>
           {o.status === "suggested" && (
             <div className="lr-row">
               <button className="lr-primary" disabled={busy || offline} onClick={() => respond(o, true)}>

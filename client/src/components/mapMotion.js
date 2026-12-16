@@ -16,6 +16,27 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
   const container=canvas.parentElement;
   const grid=container.querySelector(".map-grid div");
   let slowFrames=0, lowResolution=false;
+  let flight=null;
+  function cancelFlight() {
+    if (!flight) return;
+    flight=null;
+    goal={...camera};
+    container.classList.remove("approaching");
+  }
+  function fly(id,arrive) {
+    const block=layout.rooms.find(r=>r._id===id);
+    if (!block || motion.matches || !view) return arrive();
+    spin=0;
+    const anchor=roomAnchor(block);
+    const z=(block.elevation || 0)+(block.displayHeight || 0)*.48;
+    const target={...camera,zoom:Math.min(7,camera.zoom*2.45),yaw:camera.yaw+.16,x:0,y:0};
+    const [x,y]=projectView(layout,width,height,target,plan).screen(anchor,z);
+    target.x=width/2-x;
+    target.y=height/2-y;
+    flight={from:{...camera},target,start:performance.now(),arrive};
+    container.classList.add("approaching");
+    schedule();
+  }
   function schedule() {
     if (!request) request = requestAnimationFrame(frame);
   }
@@ -34,7 +55,19 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
     }
     let moving=false;
     const ease = motion.matches ? 1 : 1-Math.exp(-dt/(pointers.size?25:65));
-    for (const key of ["yaw","pitch","zoom","x","y"]) {
+    if (flight) {
+      const t=motion.matches ? 1 : clamp((now-flight.start)/520,0,1);
+      const f=t*t*(3-2*t);
+      for (const key of Object.keys(flight.target)) {
+        camera[key]=flight.from[key]+(flight.target[key]-flight.from[key])*f;
+      }
+      moving=true;
+      if (t===1) {
+        const {arrive}=flight;
+        cancelFlight();
+        arrive();
+      }
+    } else for (const key of ["yaw","pitch","zoom","x","y"]) {
       const diff=goal[key]-camera[key];
       if (ease<1 && Math.abs(diff)>(key==="x" || key==="y" ? .06 : .0002)) {
         camera[key]+=diff*ease;
@@ -130,9 +163,10 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
   });
   resize.observe(canvas);
   function reset(enter=false) {
+    cancelFlight();
     spin=0;
     const home=homeCamera(layout,plan);
-    if (enter) camera={...home,zoom:.82,yaw:home.yaw-.12};
+    if (enter && !motion.matches) camera={...home,zoom:.68,yaw:home.yaw-.26,pitch:home.pitch*.76};
     camera.yaw=home.yaw+Math.atan2(Math.sin(camera.yaw-home.yaw),Math.cos(camera.yaw-home.yaw));
     goal=home;
     schedule();
@@ -141,6 +175,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
   function rotate(amount) { spin=0; goal.yaw+=amount; schedule(); }
   function wheel(event) {
     if (!event.ctrlKey && document.activeElement!==canvas && !canvas.closest(".expanded")) return;
+    cancelFlight();
     event.preventDefault();
     const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
     const rect=canvas.getBoundingClientRect();
@@ -148,6 +183,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
   }
   function down(e) {
     if (pointers.size>=2) return;
+    cancelFlight();
     const label=e.target.closest(".map-tag")?.dataset.room;
     e.preventDefault();
     canvas.focus({preventScroll:true});
@@ -195,6 +231,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
     schedule();
   }
   function key(e) {
+    cancelFlight();
     if (e.key==="Home") reset();
     else if (e.key==="+" || e.key==="=") zoom(1.22);
     else if (e.key==="-") zoom(1/1.22);
@@ -211,7 +248,8 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
   canvas.addEventListener("keydown",key);
   canvas.addEventListener("webglcontextlost",onLost);
   for(const [type,listener] of Object.entries(events)) container.addEventListener(type,listener,{passive:false});
-  return {update,reset,dispose(){
+  return {update,reset,fly,cancelFlight,dispose(){
+    cancelFlight();
     resize.disconnect();
     cancelAnimationFrame(request);
     canvas.removeEventListener("keydown",key);

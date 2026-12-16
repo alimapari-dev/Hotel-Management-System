@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Box, Building2, ChevronDown, ChevronLeft, ChevronRight, Layers, Maximize2, Minimize2,
-  Scan, Ticket, ZoomIn,
+  DoorOpen, Scan, Ticket, ZoomIn,
 } from "lucide-react";
 import { useAuth } from "../utils/auth.jsx";
 import { groupBuildings, propertyAlerts, propertyLayout } from "../utils/propertyLayout.js";
@@ -12,14 +12,36 @@ import {
   getRoomStatusMeta, getWalls, ROOM_STATUS_OPTIONS,
 } from "../utils/roomGeometry.js";
 import { mapMotion } from "./mapMotion.js";
+import { entryPath } from "../utils/entryPath.js";
+
+const RoomVisit = lazy(() => import("./RoomVisit.jsx"));
+
+class VisitBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.failed(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+function InteriorView({ room, path, failed }) {
+  const [loadedId,setLoadedId] = useState(null);
+  const ready = loadedId===room._id;
+  return <div className={"interior-layer" + (ready ? " ready" : "")}>
+    {!ready && <span role="status">Preparing {room.name}…</span>}
+    <VisitBoundary failed={failed}>
+      <Suspense fallback={null}>
+        <RoomVisit room={room} path={path} ready={()=>setLoadedId(room._id)} failed={failed}/>
+      </Suspense>
+    </VisitBoundary>
+  </div>;
+}
 
 function IconButton({ icon: Icon, label, ...props }) {
   return <button type="button" title={label} aria-label={label} {...props}><Icon size={18}/></button>;
 }
 
-const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts, plan, floor, onWideChange }) {
+const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts, plan, floor, onWideChange, controls }) {
   const canvas=useRef(null);
-  const controls=useRef(null);
   const tags=useRef(new Map());
   const [fallback,setFallback]=useState(false);
   const previousFloor=useRef(floor);
@@ -28,8 +50,8 @@ const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts
   useLayoutEffect(()=>{
     const controller=mapMotion(canvas.current,tags.current,plan,fallback,()=>setFallback(true),id=>action.current(id),onWideChange);
     controls.current=controller;
-    return ()=>controller?.dispose();
-  },[plan,fallback,onWideChange]);
+    return ()=>{ controller?.dispose(); controls.current=null; };
+  },[plan,fallback,onWideChange,controls]);
   useLayoutEffect(()=>{
     const controller=controls.current;
     controller?.update(layout,activeId,alerts);
@@ -106,6 +128,9 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
   const [expanded, setExpanded] = useState(false);
   const [details, setDetails] = useState(false);
   const [focus, setFocus] = useState(false);
+  const [visiting,setVisiting] = useState(false);
+  const [visitError,setVisitError] = useState(false);
+  const controls=useRef(null);
   const dialog = useRef(null);
   const reporting = Boolean(reportForm);
   useEffect(() => {
@@ -128,18 +153,30 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
     || list.find(r => markers.get(r._id)?.length) || list.find(r => r.kind !== "corridor") || list[0];
   const tickets = alerts.get(room?._id) || [];
   const closeUp = focus && !plan && !!room;
+  const path=useMemo(()=>room && room.kind!=="corridor" ? entryPath(room) : null,[room]);
+  const inside=visiting && !plan && !!path;
   const scene = useMemo(() => closeUp ? hotelLayout([room],[room.floor],room.floor,false,false) : layout,
     [closeUp,room,layout]);
   useEffect(() => {
     if (room && room._id !== activeId) select(room._id);
   }, [room,activeId,select]);
   useEffect(() => {
-    if (!expanded) return;
-    function escape(e) { if (e.key === "Escape" && !dialog.current?.open) setExpanded(false); }
+    if (!expanded && !inside) return;
+    function escape(e) {
+      if (e.key !== "Escape" || dialog.current?.open) return;
+      if (inside) setVisiting(false);
+      else setExpanded(false);
+    }
     window.addEventListener("keydown",escape);
     return () => window.removeEventListener("keydown",escape);
-  }, [expanded]);
+  }, [expanded,inside]);
+  useEffect(()=>{
+    setVisiting(false);
+    setVisitError(false);
+    return ()=>controls.current?.cancelFlight();
+  },[buildingId,floor,plan]);
   const navigateMap = useCallback((id, level=null) => {
+    controls.current?.cancelFlight();
     const next = new URLSearchParams(params);
     next.delete("roomId");
     if (id) next.set("building",id); else next.delete("building");
@@ -159,8 +196,11 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
       }
       select(id);
       setDetails(false);
-    } else if (building) navigateMap(building._id,id.slice("floor:".length));
-    else navigateMap(id);
+    } else {
+      const arrive=()=>building ? navigateMap(building._id,id.slice("floor:".length)) : navigateMap(id);
+      if (controls.current) controls.current.fly(id,arrive);
+      else arrive();
+    }
   },[overview,linkedRoom,params,setParams,building,navigateMap,select]);
 
   if (loading || error) return <div className="hotel-map map-message" role="status">
@@ -178,7 +218,7 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
         <p>{plural(count,"room")} · {overview ? plural(list.length,building ? "floor" : "building")
           : floor==="all" ? plural(floors.length,"floor") : "Floor "+floor}
           {total > 0 && <strong className="map-alert-total"> · {plural(total,"open ticket")}</strong>}
-          {closeUp ? <span> · Room close-up</span> : !overview && (layout.schematic ? <span title="Rooms are arranged for visibility without changing their coordinates."> · Schematic layout</span>
+          {inside ? <span> · Interior</span> : closeUp ? <span> · Room close-up</span> : !overview && (layout.schematic ? <span title="Rooms are arranged for visibility without changing their coordinates."> · Schematic layout</span>
             : !plan && list.length > 1 && <span title="Rooms are spaced for visibility."> · Spaced view</span>)}</p>
       </div>
       <div className="map-filters property-filters">
@@ -196,16 +236,27 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
           <option value="">Floor stack</option>
           {floors.map(f => <option key={f} value={f}>Floor {f}</option>)}<option value="all">All rooms</option>
         </select><ChevronDown size={14}/></label>}
-        {!overview && <label>{plan ? <Scan size={16}/> : <Box size={16}/>}<select aria-label="Map view" value={plan ? "plan" : "glass"} onChange={e => setPlan(e.target.value==="plan")}>
+        {!overview && <label>{plan ? <Scan size={16}/> : <Box size={16}/>}<select aria-label="Map view" value={inside ? "inside" : plan ? "plan" : "glass"} onChange={e => {
+          setVisiting(e.target.value==="inside");
+          setPlan(e.target.value==="plan");
+        }}>
           <option value="glass">3D Glass</option><option value="plan">2D Plan</option>
+          {inside && <option value="inside">Interior</option>}
         </select><ChevronDown size={14}/></label>}
       </div>
       <IconButton icon={expanded ? Minimize2 : Maximize2} label={expanded ? "Exit expanded view" : "Expand map"} onClick={() => setExpanded(!expanded)}/>
     </div>
     <div className="map-body">
-      {layout ? <MapViewport layout={scene} alerts={markers} activeId={room?._id} select={inspect}
-        plan={!overview && plan} floor={closeUp ? "detail:"+room._id : floor ?? layout.overview}
-        onWideChange={setWide}/> : <div className="property-empty">
+      {layout ? <div className="map-stage">
+        <div className="map-exterior" inert={inside}>
+          <MapViewport layout={scene} alerts={markers} activeId={room?._id} select={inspect} controls={controls}
+            plan={!overview && plan} floor={closeUp ? "detail:"+room._id : floor ?? layout.overview}
+            onWideChange={setWide}/>
+        </div>
+        {inside && <InteriorView room={room} path={path} failed={()=>{
+          setVisiting(false); setVisitError(true);
+        }}/>}
+      </div> : <div className="property-empty">
           <Building2 size={34}/>No floors mapped in this building yet.
           <button onClick={()=>navigateMap(null)}>Back to buildings</button>
         </div>}
@@ -218,10 +269,18 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
             onClick={() => inspect(list[(list.indexOf(room)+n+list.length)%list.length]._id)}/>)}</div>
         </div>
         <small>Floor {room.floor} · {room.amenities?.length || 0} {room.amenities?.length===1 ? "amenity" : "amenities"}</small>
-        {!plan && (list.length>1 || closeUp) && <button type="button" className="room-focus" aria-pressed={closeUp}
-          onClick={()=>setFocus(!closeUp)}>
-          {closeUp ? <><Layers size={15}/>Back to floor view</> : <><ZoomIn size={15}/>Enlarge room</>}
-        </button>}
+        {!plan && <div className="room-views">
+          {path && <button type="button" className="room-focus visit-action" aria-pressed={inside}
+            onClick={()=>{setVisitError(false); setVisiting(!inside);}}>
+            {inside ? <><ChevronLeft size={15}/>Exit room</> : <><DoorOpen size={15}/>Enter room</>}
+          </button>}
+          {!inside && (list.length>1 || closeUp) && <button type="button" className="room-focus" aria-pressed={closeUp}
+            onClick={()=>setFocus(!closeUp)}>
+            {closeUp ? <><Layers size={15}/>Floor</> : <><ZoomIn size={15}/>Enlarge</>}
+          </button>}
+        </div>}
+        {inside && <small className="visit-hint">Drag or use arrow keys to look around</small>}
+        {visitError && <small role="status">Interior unavailable. The map is still active.</small>}
         {!details && <MiniPlan layout={layout.outline} activeId={room._id} select={inspect}/>}
         <div className="inspect-row">Status <label>
           <i style={{background:status.color}}/><select value={room.status} aria-label="Room status" disabled={updating || !canUpdateStatus || activeId !== room._id}

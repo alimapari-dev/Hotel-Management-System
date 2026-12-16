@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { matchesStay, ownTickets } from "../src/components/guest/scope.js";
-import { seating, templateFor } from "../src/components/guest/templates.js";
-import { isPointInPolygon } from "../src/utils/roomGeometry.js";
+import { templateFor } from "../src/components/roomTemplates.js";
 
 const user = { stayId: "active", roomId: "assigned" };
 const room = {
@@ -63,21 +62,9 @@ test("styling follows explicit categories and never maps a number to a property 
   assert.equal(templateFor(room).label, "Junior Suite");
 });
 
-test("decorative seating respects a concave translated room and saved bed", () => {
-  const original = structuredClone(room);
-  const seats = seating(room, templateFor(room));
-  assert.ok(seats.length > 0);
-  for (const p of seats) {
-    assert.ok(isPointInPolygon(p, room.points));
-    assert.ok(Math.hypot(p.x - 11, p.y - 3) >= 1.85);
-  }
-  assert.deepEqual(room, original);
-});
-
 test("the local Meshopt assets contain the nodes used in the scene", () => {
   for (const [file, names] of [
     ["furniture", ["Cane", "King", "Twin", "Lamp", "Table"]],
-    ["courtyard", ["Courtyard"]],
   ]) {
     const bytes = readFileSync(new URL("../public/assets/hotel/" + file + ".glb", import.meta.url));
     assert.equal(bytes.toString("ascii", 0, 4), "glTF");

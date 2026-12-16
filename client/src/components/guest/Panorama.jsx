@@ -26,6 +26,8 @@ function View({ url, aim, fail }) {
   useEffect(() => {
     camera.rotation.order = "YXZ";
     camera.rotation.set(aim.pitch, aim.yaw, 0);
+    camera.fov = aim.fov;
+    camera.updateProjectionMatrix();
     invalidate();
   }, [aim, camera, invalidate]);
   return (
@@ -36,12 +38,13 @@ function View({ url, aim, fail }) {
   );
 }
 
-export default function Panorama({ url }) {
+export default function Panorama({ url, zoomable }) {
   const [failed, setFailed] = useState(false);
-  const [aim, setAim] = useState({ yaw: 0, pitch: 0 });
+  const [aim, setAim] = useState({ yaw: 0, pitch: 0, fov: 70 });
   const drag = useRef(null);
   function rotate(x, y) {
     setAim((prev) => ({
+      ...prev,
       yaw: prev.yaw + x, pitch: Math.max(-1.45, Math.min(1.45, prev.pitch + y)),
     }));
   }
@@ -75,6 +78,10 @@ export default function Panorama({ url }) {
         </Canvas>
       </div>
       <small>Drag or use arrow keys to look around.</small>
+      {zoomable && <label>Zoom
+        <input type="range" min="0" max="52" value={82-aim.fov}
+          onChange={e=>setAim({...aim,fov:82-Number(e.target.value)})} />
+      </label>}
     </PanoramaBoundary>
   );
 }

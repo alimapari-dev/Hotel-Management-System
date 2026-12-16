@@ -102,7 +102,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
   await setup();
   await setup();
   assert.equal(await User.countDocuments({ guestLoginId: "user1" }), 1);
-  assert.equal(await Stay.countDocuments({ demoGuest: true }), 1);
+  assert.equal(await Stay.countDocuments({ demoGuest: true }), 3);
   const passwordHash = await bcrypt.hash(password, 4);
   const actors = [
     ["owner", "super_admin", "management"], ["admin", "admin", "management"], ["chef", "chef", "kitchen"],
@@ -112,7 +112,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
   await User.create(actors.map(([name, role, department]) => ({
     name, email: name + "@integration.local", role, department, passwordHash,
   })));
-  const otherRoom = await Room.create({ name: "Room 202", floor: 2, points: geometry });
+  const otherRoom = await Room.create({ name: "Room 204", floor: 2, points: geometry });
   await FloorPlanLayout.create({ floorNumber: 2, label: "Second floor" });
 
   processHandle = spawn(process.execPath, ["src/index.js"], { cwd: serverDir, env, windowsHide: true });
@@ -184,7 +184,17 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
     await signIn({ roomNumber: "201" }, 400);
     await write("desk", "/stays/" + other.user.stayId + "/guest-login", "POST",
       { loginId: "second-guest", password }, 201);
-    assert.equal((await signIn({ loginId: "second-guest", password, roomNumber: "202" })).user.stayId, other.user.stayId);
+    assert.equal((await signIn({ loginId: "second-guest", password, roomNumber: "204" })).user.stayId, other.user.stayId);
+    for (const [i, type] of ["king","twin","suite"].entries()) {
+      const credentials={...demo,loginId:"user"+(i+1),roomNumber:String(201+i)};
+      for(const n of ["201","202","203"]) if(n!==credentials.roomNumber) await signIn({...credentials,roomNumber:n},401);
+      const session=await signIn(credentials);
+      const mine=await api("/guest/my-room",{token:session.token});
+      assert.equal(mine.room.name,"Room "+credentials.roomNumber);
+      assert.equal(mine.room.arrival.key,type);
+      assert.equal(mine.room.amenities.filter(a=>a.type==="bed").length,i===1?2:1);
+      assert.equal(mine.room.walls.filter(w=>w.type==="door").length,1);
+    }
     await write("desk", "/stays/" + other.user.stayId + "/guest-login", "POST",
       { loginId: "second-guest", password: "different-password" }, 409);
     const home = await guestApi("/guest/my-room");

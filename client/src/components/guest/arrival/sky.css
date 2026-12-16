@@ -1,0 +1,198 @@
+@import "@fontsource/cormorant-garamond/latin-400.css";
+@import "@fontsource/cormorant-garamond/latin-500.css";
+@import "@fontsource/cormorant-garamond/latin-500-italic.css";
+.mh {
+  --serif: "Cormorant Garamond", Georgia, serif;
+  --green: #052e27;
+  --pale: #fcf7e9;
+  --gold: #d8ba80;
+  --title: 1;
+  --drift: 0;
+  --rail: 0;
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  background: #d2d7da;
+  color: white;
+  color-scheme: light;
+  overflow: hidden;
+  font:
+    500 14px/1.45 "Manrope Variable",
+    sans-serif;
+}
+.mh * {
+  box-sizing: border-box;
+}
+.mh button,
+.mh a {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mh button:focus-visible,
+.mh a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.mh button {
+  font: inherit;
+  border: none;
+  background: none;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+.mh-sky,
+.mh-heaven,
+.mh-sky-type {
+  position: absolute;
+  inset: 0;
+}
+.mh-sky {
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: visible;
+}
+.mh-heaven {
+  background: #b8ddfa url("/assets/arrival/daybreak.webp") center/cover;
+}
+.mh-sky-type {
+  color: #102f48;
+  opacity: var(--title);
+  text-align: center;
+}
+.mh-sky-type button {
+  pointer-events: auto;
+}
+.mh-sign {
+  position: absolute;
+  top: 4.6%;
+  left: 3.6%;
+  display: grid;
+  justify-items: center;
+}
+.mh-mark {
+  width: 38px;
+}
+.mh-sign b {
+  font: 500 17px var(--serif);
+  letter-spacing: 0.09em;
+  margin: 4px 0 0;
+}
+.mh-sign small,
+.mh-small,
+.mh-begin span {
+  text-transform: uppercase;
+  letter-spacing: 0.32em;
+  font-size: 10px;
+  font-weight: 650;
+}
+.mh-sign small {
+  letter-spacing: 0.5em;
+  padding-left: 0.5em;
+  font-size: 8px;
+}
+.mh-welcome {
+  position: absolute;
+  width: 100%;
+  top: 28%;
+  transform: translate3d(0, calc(-50% - var(--drift) * 2vh), 0);
+}
+.mh-welcome h1 {
+  font: 400 min(10.6vw, 17vh) / 1 var(--serif);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  margin: 0.7vh 0 0;
+  transform: scaleX(0.87);
+}
+.mh-welcome h1.mh-long-title {
+  font-size: min(7.5vw, 13vh);
+}
+.mh-welcome h1 i {
+  font: inherit;
+  font-size: 0.73em;
+}
+.mh-welcome .mh-small {
+  font-size: clamp(10px, 0.84vw, 15px);
+  font-weight: 600;
+  letter-spacing: 0.36em;
+  padding-left: 0.36em;
+}
+.mh .mh-skip {
+  position: absolute;
+  top: 5%;
+  right: 4%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 10px 0;
+  border-bottom: 1px solid #102f4880;
+}
+.mh .mh-begin {
+  position: absolute;
+  left: 50%;
+  bottom: 5.8%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  text-shadow:
+    0 0 9px white,
+    0 0 18px white;
+}
+.mh-begin svg {
+  width: 45px;
+  height: 45px;
+  border: 1px solid #17365080;
+  background: #f6fcff42;
+  border-radius: 100%;
+  padding: 10px;
+  transition: background 0.25s;
+}
+.mh-begin:hover svg {
+  background: #ffffff94;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mh-begin svg {
+    animation: mh-nudge 2.6s ease-in-out infinite;
+  }
+  @keyframes mh-nudge {
+    50% {
+      transform: translateY(5px);
+    }
+  }
+}
+@media (max-width: 700px), (max-height: 450px) {
+  .mh-sign {
+    left: 5%;
+    top: 3%;
+  }
+  .mh .mh-skip {
+    font-size: 11px;
+    top: 3%;
+    right: 5%;
+  }
+  .mh-welcome h1 {
+    font-size: min(15vw, 16vh);
+  }
+  .mh-welcome h1.mh-long-title {
+    font-size: min(9vw, 12vh);
+  }
+  .mh-welcome .mh-small,
+  .mh-begin span {
+    font-size: 9px;
+  }
+  .mh-sign b {
+    font-size: 13px;
+  }
+  .mh-sign small {
+    font-size: 7px;
+  }
+  .mh-sign .mh-mark {
+    width: 32px;
+  }
+}

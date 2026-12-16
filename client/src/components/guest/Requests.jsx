@@ -27,7 +27,7 @@ export function IssueForm({ home, initial, post, offline }) {
 
   async function prepare(event) {
     event.preventDefault();
-    if (!title.trim() || !note.trim()) {
+    if (!title.trim() || (!note.trim() && !entry)) {
       setError("Enter a title and description for your request.");
       return;
     }
@@ -40,7 +40,7 @@ export function IssueForm({ home, initial, post, offline }) {
         reader.readAsDataURL(file);
       }) : "";
       setReview(submissionFor(attempt, {
-        title: title.trim(), description: note.trim(), imageUrl,
+        title: title.trim(), description: note.trim() || title.trim(), imageUrl,
         ...(facility ? { facilityId: facility.id, facilityFloor: facility.floor } :
           initial.amenity ? { amenity: initial.amenity } : {}),
         ...(entry && !entry.allowsCustomTitle && title.trim() === suggestedTitle ? { catalogEntryId: entry._id } : {}),
@@ -75,7 +75,7 @@ export function IssueForm({ home, initial, post, offline }) {
             value={title} onChange={(event) => setTitle(event.target.value)} />
         </label>
         <label>
-          Description <textarea required rows={4} maxLength={2000} placeholder="Tell us what happened or what you need."
+          {entry ? "Note (optional)" : "Description"} <textarea required={!entry} rows={4} maxLength={2000} placeholder="Tell us what happened or what you need."
             value={note} onChange={(event) => setNote(event.target.value)} />
         </label>
         <label>
@@ -97,7 +97,8 @@ export function IssueForm({ home, initial, post, offline }) {
       {review && (
         <section className="lr-record">
           <h3>{review.title}</h3>
-          <p>{review.description}</p>
+          {review.description !== review.title && <p>{review.description}</p>}
+          {room.status === "do_not_disturb" && !facility && <p role="status">Do not disturb is on. Contact reception to arrange access before a room visit.</p>}
           {review.imageUrl && <img className="lr-photo" src={review.imageUrl} alt="Attachment preview" />}
           <div className="lr-row">
             <button type="button" className="lr-link" disabled={sending} onClick={() => { setReview(null); setError(""); }}>
@@ -187,6 +188,11 @@ export function Tickets({ home }) {
                 ))}
             </ol>
             {t.status === "resolved" && t.resolutionNotes && <p>Resolution · {t.resolutionNotes}</p>}
+            <Link className="lr-link" to="/guest/report-issue"
+              state={{category:"Follow-up on "+(t.ticketCode || t._id.slice(-6)),amenity:t.amenity,
+                facility:t.location?.kind==="facility"?{id:t.location.facilityId,name:t.location.name,floor:t.location.floor}:undefined}}>
+              {t.status==="resolved"?"Report an unresolved problem":"Request an update"}
+            </Link>
           </article>
         );
       })}

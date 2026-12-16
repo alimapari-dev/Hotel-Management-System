@@ -74,19 +74,22 @@ void main(){
     result=vec4(mix(color,vec3(1.),stripe(r,.11)),min(1.,stripe(r,.08)+.68*exp(-r*7.)));
   }else if(kind==9){
     // Glazed facades, with reflections anchored in world space during orbit.
-    float warm=step(.68,max(color.r,color.g));
-    float curtain=.48+.52*smoothstep(.08,.22,edge.x);
-    float edgeShade=.45+.55*smoothstep(.0,.19,edge.y);
+    float warm=step(.68,color.r);
+    float folds=cos(uv.x*75.)*smoothstep(16.,38.,1./pixel.x);
+    float curtain=mix(.54+.11*folds,1.,smoothstep(.14,.25,edge.x));
+    float edgeShade=.57+.43*smoothstep(.0,.19,edge.y);
     float skyline=fract(world.x*.105+world.y*.135+.12*uv.y+orbit.y*.17);
     float reflection=.19*stripe(skyline-.35,.18)+.11*stripe(skyline-.61,.035);
-    float glow=.65+.5*uv.y+.28*stripe(uv.y-.7,.21);
+    float glow=.55+.45*uv.y+.29*stripe(uv.y-.78,.21);
     vec3 pane=color*mix(.49+.38*uv.y,curtain*glow,warm);
+    pane+=warm*vec3(.38,.24,.10)*stripe(length(uv-vec2(.68,.64)),.25);
     pane+=vec3(.67,.84,1.)*reflection;
     pane*=edgeShade*smoothstep(.0,.06,edge.y);
     result=vec4(pane+.08*stripe(border,1.),1.);
   }else if(kind==10){
     float reflection=.12*stripe(fract(world.x*.27+world.y*.18+orbit.y*.25)-.55,.25);
-    result=vec4(color*(.52+.92*uv.y)+reflection+.06*stripe(border,1.2),1.);
+    float joint=stripe(fract(uv.x*7.+.5)-.5,.025)*smoothstep(50.,130.,1./pixel.x);
+    result=vec4(color*(.68+.94*uv.y)+reflection+.08*stripe(border,1.2)-.09*joint,1.);
   }else if(kind==11){
     // Piped seams and soft shading on linen and cushions.
     vec2 p=2.*uv-1.;

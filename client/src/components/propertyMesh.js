@@ -8,8 +8,8 @@ export function propertyMesh(room, alarm) {
   const { points, elevation, displayHeight:h } = room;
   const tower = room.summaryType === "building";
   const accent = alarm ? "#ff394d" : "#62edcd";
-  const tint = alarm ? "#462838" : "#1c3548";
-  const roof = alarm ? "#643441" : "#3d5564";
+  const tint = alarm ? "#482d37" : "#203d42";
+  const roof = alarm ? "#68464b" : "#546361";
   const cx = (points[0].x+points[2].x)/2, cy = (points[0].y+points[2].y)/2;
   const w = points[1].x-points[0].x, d = points[2].y-points[0].y;
   function quad(pts,color,side=-1,material="metal") {
@@ -28,20 +28,38 @@ export function propertyMesh(room, alarm) {
     }
     quad(b,top);
   }
+  // Stagger the foliage on each tier to break up the roof silhouette.
+  function planter(x,y,z,size) {
+    slab(size,size,z,z+.13,"#685742","#282619",x,y);
+    const layers = [[.12,.34],[.27,.61],[.44,.42],[.54,.09]].map(([rise,r],k)=>
+      Array.from({length:8},(_,j)=>{
+        const angle=(j+k*.32)*Math.PI/4, radius=size*r*(1+.14*Math.sin(j*31+k+x));
+        return {x:cx+x+radius*Math.cos(angle),y:cy+y+radius*Math.sin(angle),z:elevation+z+rise};
+      }));
+    const greens=["#1f4636","#265641","#397451","#569061"];
+    for(let k=1;k<layers.length;k++) {
+      const a=layers[k-1], b=layers[k];
+      for(let j=0;j<8;j++) {
+        const n=(j+1)%8;
+        quad([a[j],a[n],b[n],b[j]],greens[k-j%2]);
+      }
+    }
+    quad(layers[3].filter((_,i)=>i%2===0),greens[3]);
+  }
   // A ledge only extends from the facade to the lip. Full horizontal
   // slabs would paint through the tower on devices without a depth buffer.
   function ledge(z) {
     const inside = ring(w,d,z+.025);
-    const low = ring(w+.22,d+.22,z-.085), high = ring(w+.22,d+.22,z+.025);
-    const trim = ring(w+.225,d+.225,z-.042), cap = ring(w+.225,d+.225,z-.02);
+    const low = ring(w+.46,d+.46,z-.085), high = ring(w+.46,d+.46,z+.025);
+    const trim = ring(w+.465,d+.465,z-.064), cap = ring(w+.465,d+.465,z-.04);
     for (let i=0;i<4;i++){
       const j=(i+1)%4;
-      quad([low[i],low[j],high[j],high[i]],"#1d2c3c",i);
-      quad([trim[i],trim[j],cap[j],cap[i]],alarm ? "#e97079" : "#98c8c7",i);
-      quad([inside[i],inside[j],high[j],high[i]],"#5b7282",i);
+      quad([low[i],low[j],high[j],high[i]],"#444948",i);
+      quad([trim[i],trim[j],cap[j],cap[i]],alarm ? "#e97079" : "#eed09b",i);
+      quad([inside[i],inside[j],high[j],high[i]],"#998575",i);
     }
   }
-  slab(w+.46,d+.46,-.18,.035,"#14212c","#3b4e61");
+  slab(w+.86,d+.86,-.18,.035,"#152828","#525651");
   slab(w+.28,d+.28,.035,.087,accent,tint);
   const crown = tower && room.stories ? .56 : .12;
   const eaves = h-crown;
@@ -60,26 +78,28 @@ export function propertyMesh(room, alarm) {
       for(let k=0;k<rows;k++){
         const bottom=.12+step*k;
         const seed=(j*31+k*13+i*23+rows*7)%19;
-        const warm = seed<6;
-        const color=warm ? "#ffda98" : seed<9 ? (alarm ? "#f47c7f" : "#92ebde") :
-          seed<14 ? (alarm ? "#884452" : "#52748a") : (alarm ? "#462a3e" : "#2b495f");
+        const warm = seed<8 || (tower && k===0);
+        const color=warm ? (seed%2 ? "#ffd295" : "#ffebc6") : seed<10 ? (alarm ? "#f47c7f" : "#92dbca") :
+          seed<14 ? (alarm ? "#884452" : "#628083") : (alarm ? "#462a3e" : "#324c57");
         panel(start+.04*unit,start+.96*unit,bottom+.11*step,bottom+.91*step,color,.015,"window");
         if(tower) {
           // Paired panes and vertical mullions behind the balcony rail.
           panel(start+.48*unit,start+.51*unit,bottom+.1*step,bottom+.92*step,"#122434",.023);
-          panel(start,start+.028*unit,bottom,bottom+.95*step,"#8c9da9",.03);
+          const end=start+.067*unit;
+          quad([at(end,bottom,.02),at(end,bottom,.174),at(end,bottom+step,.174),at(end,bottom+step,.02)],"#594633",i);
+          panel(start,end,bottom,bottom+step,"#c7ab85",.175);
         }
       }
     }
     if (tower && rows) {
-      for (let k=0;k<rows;k++){
+      for (let k=1;k<rows;k++){
         const bottom=.12+k*step;
-        panel(.03,.97,bottom+.065*step,bottom+.28*step,tint,.075,"rail");
-        panel(.03,.97,bottom+.28*step,bottom+.298*step,"#abc4ce",.08);
+        panel(.03,.97,bottom+.03*step,bottom+.28*step,tint,.19,"rail");
+        panel(.03,.97,bottom+.28*step,bottom+.298*step,"#d2c1a7",.195);
       }
     }
     for(const x of [.018,.95]) {
-      panel(x,x+.032,.1,eaves,"#324455",.055);
+      panel(x,x+.032,.1,eaves,"#6d685e",.055);
       panel(x+.009,x+.016,.1,eaves,accent,.061);
     }
   }
@@ -95,6 +115,9 @@ export function propertyMesh(room, alarm) {
     slab(entryWidth+.09,.48,.105,.16,"#223145","#748795",0,d/2+.14);
     slab(entryWidth,.18,.16,entryHeight,"#102537","#45607a",0,d/2+.05);
     for(const sign of [-1,1]){
+      const post=sign*(entryWidth/2+.1);
+      slab(.074,.074,.035,entryHeight,"#b68a58","#e0bd83",post,d/2+.49);
+      planter(post*1.52,d/2+.17,.038,.44);
       slab(entryWidth*.42,.05,.18,entryHeight-.05,"#b68f65","#5e7581",sign*entryWidth*.24,d/2+.15);
       slab(.026,.04,.38,.59,"#fff0bf","#ffffff",sign*.066,d/2+.2);
     }
@@ -117,6 +140,7 @@ export function propertyMesh(room, alarm) {
     for(const sign of [-1,1]){
       slab(.6,1.42,h-.34,h-.2,"#243342","#1a2936",sign*w*.36,0);
       for(let j=-4;j<=4;j++) quad(ring(.54,.068,h-.19,sign*w*.36,j*.145),"#708693");
+      for(const x of [-2.14,-1.64,1.64,2.14]) planter(x,sign*1.29,h-.34,.37);
     }
   } else if (!tower) {
     // Recessed circulation spine between two banks of rooms.

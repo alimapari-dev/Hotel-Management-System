@@ -54,7 +54,7 @@ export function useStay() {
       setErrors((prev) => ({ ...prev, [section]: "" }));
     } catch (err) {
       if (!current() || controller.signal.aborted) return;
-      if (err.response?.status === 401) return expire();
+      if (err.response?.status === 401 || (section === "home" && err.response?.status === 403)) return expire();
       setErrors((prev) => ({ ...prev, [section]: getApiErrorMessage(err, "Could not refresh this section.") }));
     }
   }, [current, user, expire]);
@@ -124,6 +124,10 @@ export function useStay() {
       return result;
     } catch (err) {
       if (err.response?.status === 401) expire();
+      else if (err.response?.status === 403) {
+        await refresh("home");
+        if (current()) throw new Error(getApiErrorMessage(err, "This service is unavailable for your stay."));
+      }
       else throw new Error(getApiErrorMessage(err, "Unable to send. Check your connection and try again."));
     }
   }

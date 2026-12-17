@@ -67,7 +67,7 @@ function OrderTimeline({ order, hotelOffset }) {
 }
 
 export default function Kitchen() {
-  const { canManageKitchen } = useAuth();
+  const { canManageKitchen, canObserveKitchen } = useAuth();
   const [query] = useSearchParams();
   const requestedOrder = query.get("order");
   const { showSuccess, showError } = useToast();
@@ -120,7 +120,7 @@ export default function Kitchen() {
         const params = queryDate ? { date: queryDate } : {};
         const [menusRes, ordersRes] = await Promise.all([
           api.get("/api/dining/menus", { params }),
-          canManageKitchen
+          canObserveKitchen
             ? api.get("/api/dining/preorders", { params })
             : Promise.resolve({ data: { preorders: [] } }),
         ]);
@@ -143,7 +143,7 @@ export default function Kitchen() {
         if (generation === loadGeneration.current) setLoading(false);
       }
     },
-    [selectedDate, canManageKitchen, showError],
+    [selectedDate, canObserveKitchen, showError],
   );
 
   useEffect(() => {
@@ -158,7 +158,7 @@ export default function Kitchen() {
   }, [loadKitchen]);
 
   useEffect(() => {
-    if (!requestedOrder || !resolvedDate || !canManageKitchen || query.get("date")) return;
+    if (!requestedOrder || !resolvedDate || !canObserveKitchen || query.get("date")) return;
     const controller = new AbortController();
     api.get("/api/dining/preorders/" + encodeURIComponent(requestedOrder), { signal: controller.signal }).then(({ data }) => {
       if (!controller.signal.aborted && data.date !== resolvedDate) setSelectedDate(data.date);
@@ -166,7 +166,7 @@ export default function Kitchen() {
       if (!controller.signal.aborted) showError(getApiErrorMessage(error, "The requested order could not be loaded."));
     });
     return () => controller.abort();
-  }, [requestedOrder, resolvedDate, canManageKitchen, query, showError]);
+  }, [requestedOrder, resolvedDate, canObserveKitchen, query, showError]);
 
   useEffect(() => {
     if (!requestedOrder || !preorders.some((item) => item._id === requestedOrder)) return;
@@ -282,7 +282,7 @@ export default function Kitchen() {
 
   async function saveMenu(publishFlag) {
     if (!canManageKitchen) {
-      showError("Sign in as chef or admin to manage menus.");
+      showError("Sign in as chef to manage menus.");
       return;
     }
 
@@ -391,7 +391,7 @@ export default function Kitchen() {
           <div>
             <h1>Kitchen — Buffet Menus & Preorders</h1>
             <p className="page-subtitle">
-              Publish daily Breakfast, Lunch, and Dinner buffet menus and manage guest arrival preorders.
+              {canManageKitchen ? "Publish daily buffet menus and manage guest arrival preorders." : "Monitor chef menu updates, guest preorders, and kitchen progress."}
             </p>
           </div>
           <div className="header-actions">
@@ -400,7 +400,7 @@ export default function Kitchen() {
           </div>
         </header>
 
-        {!canManageKitchen && (
+        {!canObserveKitchen && (
           <div className="editor-error-banner" role="alert">
             Chef or Admin sign-in is required for Kitchen operations.{" "}
             <Link to="/login">Sign in</Link>
@@ -439,6 +439,7 @@ export default function Kitchen() {
             })}
           </div>
 
+          {canManageKitchen ? <>
           <details className="menu-hours">
             <summary>Service hours and ordering</summary>
             <div className="form-fields-row">
@@ -627,6 +628,19 @@ export default function Kitchen() {
               loadKitchen();
             }}>Discard edits and reload</button>}
           </div>
+          </> : <div className="kitchen-dishes-box">
+            <h3>{currentMenu ? (currentMenu.published ? "Published menu" : "Draft menu") : "Menu not yet added by chef"}</h3>
+            {currentMenu && <>
+              <p className="room-card-meta">Service: {formatTime12h(currentMenu.serviceStartTime)} to {formatTime12h(currentMenu.serviceEndTime)} | Preorder cutoff: {formatTime12h(currentMenu.preorderCutoffTime)}</p>
+              {currentMenu.updatedAt && <p className="room-card-meta">Last updated: {new Date(currentMenu.updatedAt).toLocaleString()}</p>}
+              <ul className="kitchen-dish-list">{(currentMenu.dishes || []).map((dish, index) => <li key={dish._id || index} className="kitchen-dish-row">
+                <div><strong>{dish.name}</strong> | {dish.dietary === "veg" ? "Vegetarian" : "Non-Vegetarian"}
+                  {dish.description && <p className="room-card-meta">{dish.description}</p>}
+                  {dish.allergens && <p className="room-card-meta">Allergens: {dish.allergens}</p>}
+                </div><span>{dish.available === false ? "Unavailable" : "Available"}</span>
+              </li>)}</ul>
+            </>}
+          </div>}
         </section>
 
         <section className="panel-card form-grid">
@@ -656,7 +670,7 @@ export default function Kitchen() {
                             <th>Requested Time</th>
                             <th>Status and delay</th>
                             <th>Timeline</th>
-                            <th>Actions</th>
+                            {canManageKitchen && <th>Actions</th>}
                           </tr>
                         </thead>
                         <tbody>
@@ -694,7 +708,7 @@ export default function Kitchen() {
                                   {order.dishAllergens && <small className="block-muted">Dish allergens · {order.dishAllergens}</small>}
                                   {order.allergyInfo && <div>Allergies · {order.allergyInfo}
                                     {order.allergyConfirmed ? <small className="block-muted">Acknowledged</small> :
-                                      ["pending", "suggested"].includes(order.status) && <label className="perm-check">
+                                      canManageKitchen && ["pending", "suggested"].includes(order.status) && <label className="perm-check">
                                         <input type="checkbox" checked={Boolean(allergyReviewed[order._id])} onChange={(event) =>
                                           setAllergyReviewed((items) => ({ ...items, [order._id]: event.target.checked }))} /> Reviewed</label>}
                                   </div>}
@@ -727,7 +741,7 @@ export default function Kitchen() {
                                   )}
                                 </td>
                                 <td><OrderTimeline order={order} hotelOffset={hotelOffset} /></td>
-                                <td>
+                                {canManageKitchen && <td>
                                   <div className="table-actions">
                                     {(order.status === "pending" ||
                                       order.status === "suggested") && (
@@ -867,7 +881,7 @@ export default function Kitchen() {
                                       </button>
                                     </div>
                                   )}
-                                </td>
+                                </td>}
                               </tr>
                             );
                           })}

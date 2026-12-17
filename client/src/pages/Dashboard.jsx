@@ -118,8 +118,8 @@ export default function Dashboard() {
           <strong>{data.totalOpenIssues}</strong><span>{resolved} resolved</span>
         </Link>
         <svg className="ticket-ring" viewBox="0 0 100 60" aria-label="Resolved share of tickets">
-          <path d="M6 53 A44 44 0 0 1 94 53" stroke="#ffd175" />
-          <path d="M6 53 A44 44 0 0 1 94 53" stroke="#60efc1" pathLength="100" strokeDasharray={(total ? 100*resolved/total : 0)+" 100"}/>
+          <path d="M6 53 A44 44 0 0 1 94 53" className="ticket-ring-track" />
+          <path d="M6 53 A44 44 0 0 1 94 53" className="ticket-ring-fill" pathLength="100" strokeDasharray={(total ? 100*resolved/total : 0)+" 100"}/>
         </svg>
         <footer>
           <Link to={ticketRoute+"?active=true&overdue=true"}>{data.overdueTickets} overdue</Link>

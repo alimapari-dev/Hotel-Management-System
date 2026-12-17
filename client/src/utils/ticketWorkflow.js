@@ -5,6 +5,7 @@ export function servesTicketTeam(user, team) {
 }
 
 export function ticketAction(ticket, user, isAdmin) {
+  if (user.role === "admin") return null;
   const assigned = ticket.assignedTo?._id || ticket.assignedTo;
   const mine = assigned === user.id;
   const team = servesTicketTeam(user, ticket.assignedTeam);

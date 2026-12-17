@@ -248,7 +248,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
       await write(wrongTeam, path + "/status", "PATCH", { status: "accepted" }, 403);
       await write("admin", path, "PATCH", { assignedTo: staff[actor].user.id }, 409);
       const stage = event(guestSocket, "issue:updated");
-      await write("admin", path + "/status", "PATCH", { status: "accepted" });
+      await write("owner", path + "/status", "PATCH", { status: "accepted" });
       assert.equal((await stage).status, "accepted");
       await write("admin", path, "PATCH", { assignedTo: staff[wrongTeam].user.id }, 400);
       await write("admin", path, "PATCH", { assignedTo: staff[actor].user.id, internalNotes: "private notes" });
@@ -426,7 +426,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
     assert.equal(Date.parse(current.slaDueAt), started + 600000);
     assert.ok((await write("admin", "/dashboard/summary", "GET")).ticketQueue.some((item) => item.id === current._id && item.overdue));
 
-    const accepted = await write("admin", path + "/status", "PATCH", { status: "accepted", version: current.__v });
+    const accepted = await write("owner", path + "/status", "PATCH", { status: "accepted", version: current.__v });
     await write("admin", path, "PATCH", { assignedTo: staff.chef.user.id, version: accepted.__v }, 400);
     await write("admin", path, "PATCH", { assignedTo: staff.cleaner.user.id, version: accepted.__v }, 400);
     const staffPath = "/admin/staff/" + staff.desk2.user.id + "/availability";
@@ -480,8 +480,8 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
     assert.ok(closed.resolutionDurationMs >= 60 * 60 * 1000);
     assert.equal((await read()).resolutionDurationMs, closed.resolutionDurationMs);
     await write("desk2", path + "/status", "PATCH", { status: "open", reason: "Guest called back" }, 403);
-    await write("admin", path + "/status", "PATCH", { status: "open" }, 400);
-    const reopened = await write("admin", path + "/status", "PATCH", { status: "open", reason: "Follow-up requested" });
+    await write("owner", path + "/status", "PATCH", { status: "open" }, 400);
+    const reopened = await write("owner", path + "/status", "PATCH", { status: "open", reason: "Follow-up requested" });
     assert.equal(reopened.resolvedAt, null);
     assert.equal(reopened.assignedTo, null);
     assert.equal(reopened.startedAt, reassigned.startedAt);
@@ -676,7 +676,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
 
   await t.test("direct dispatch, limited front desk access and concurrent self-assignment", async () => {
     const entry = (await guestApi("/guest/my-room")).catalog.find(item => item.category === "Wi-Fi");
-    const create = () => write("admin", "/issues", "POST", {
+    const create = () => write("owner", "/issues", "POST", {
       catalogEntryId: entry._id, roomId: otherRoom.id, note: "Weak signal",
     }, 201);
     const roster = await write("desk","/issues/assignees","GET");
@@ -700,7 +700,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
       assert.deepEqual(assigned.history.slice(-2).map(e=>e.status),["accepted","assigned"]);
       if (actor === "desk") assert.equal(assigned.internalNotes,undefined);
       await write("othertech",path+"/status","PATCH",{status:"assigned"},403);
-      await write("admin",path+"/status","PATCH",{status:"resolved"});
+      await write("owner",path+"/status","PATCH",{status:"resolved"});
     }
     const ticket = await create();
     const path = "/issues/" + ticket._id;
@@ -718,7 +718,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
     await write("desk",path,"PATCH",{assignedTo:null,version:successful[0].__v},403);
     assert.ok(!(await write("desk","/issues?view=dispatch","GET")).some(t=>t._id===ticket._id));
     await write("owner","/super-admin/permissions/frontdesk","PUT",{ permissions:grants });
-    await write("admin",path+"/status","PATCH",{status:"resolved"});
+    await write("owner",path+"/status","PATCH",{status:"resolved"});
   });
 
   await t.test("owner separates buildings, legacy rooms and same-numbered floors without replacing room IDs", async () => {
@@ -790,7 +790,7 @@ test("guest workflows across the real API, MongoDB and Socket.IO", { timeout: 60
     await guestApi("/guest/map", { expect: 401 });
     await signIn(demo, 401);
 
-    await write("admin", "/rooms/" + guest.user.roomId + "/status", "PATCH", { status: "ready" });
+    await write("owner", "/rooms/" + guest.user.roomId + "/status", "PATCH", { status: "ready" });
     const nextStay = await write("desk", "/stays/checkin", "POST", { roomId: guest.user.roomId, guestName: "Next guest" }, 201);
     await assert.rejects(setup(), /conflicting active stay/);
     const nextGuest = await signIn({ accessCode: nextStay.stay.accessCode });

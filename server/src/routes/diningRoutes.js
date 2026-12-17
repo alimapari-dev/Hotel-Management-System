@@ -24,11 +24,11 @@ const kitchenPermission = requireOperationsPermission("ops.dining.manage");
 // Menus
 router.get("/menus", requireAuth, requireRole("chef", "admin", "guest_stay"),
   (req, res, next) => req.user.role === "guest_stay" ? next() : kitchenPermission(req, res, next), listMenus);
-router.put("/menus", requireAuth, requireRole("chef", "admin"), kitchenPermission, upsertMenu);
+router.put("/menus", requireAuth, requireRole("chef", "super_admin"), kitchenPermission, upsertMenu);
 router.patch(
   "/menus/:id/publish",
   requireAuth,
-  requireRole("chef", "admin"),
+  requireRole("chef", "super_admin"),
   kitchenPermission,
   togglePublishMenu,
 );
@@ -57,7 +57,7 @@ router.get("/preorders/:id", requireAuth, requireRole("chef", "admin", "guest_st
 router.patch(
   "/preorders/:id",
   requireAuth,
-  requireRole("chef", "admin"),
+  requireRole("chef", "super_admin"),
   kitchenPermission,
   chefActionOnPreorder,
 );

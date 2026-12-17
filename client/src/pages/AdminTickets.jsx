@@ -119,7 +119,7 @@ function TicketInspector({ ticket, close, busy, isAdmin, staff, now, patch, move
           onClick={() => setNotes(null)}>Discard edits and reload notes</button>}
       </div>
       {notes && notes.version !== ticket.__v && <p role="status">This ticket changed while you were editing. Copy any unsaved text before reloading the notes.</p>}
-      {ticket.status === "resolved" && <form className="modal-form-grid" onSubmit={(event) => {
+      {user.role === "super_admin" && ticket.status === "resolved" && <form className="modal-form-grid" onSubmit={(event) => {
         event.preventDefault();
         if (reason.trim()) move(ticket, "open", { reason: reason.trim() });
       }}>

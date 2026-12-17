@@ -111,7 +111,9 @@ export default memo(Room3D);
 function Room3D({ adminView = false, onSummaryChange }) {
   const { id: roomId } = useParams();
   const navigate = useNavigate();
-  const { isAdmin, canUpdateStatus, isAuthenticated } = useAuth();
+  const { isAdmin, isStrictAdmin, canUpdateStatus, isAuthenticated } = useAuth();
+  const canReport = isAuthenticated && !isStrictAdmin;
+  const canResolve = isAdmin && !isStrictAdmin;
   const { showSuccess, showError } = useToast();
 
   const [buildings, setBuildings] = useState([]);
@@ -430,7 +432,7 @@ function Room3D({ adminView = false, onSummaryChange }) {
     ? reportTargetRoom.amenities
     : [];
 
-  const reportForm = showReportModal && (
+  const reportForm = canReport && showReportModal && (
         <form className="report-drawer panel-card" onSubmit={handleReportSubmit}>
           <div className="login-header">
             <h3>Raise Room Ticket</h3>
@@ -591,7 +593,7 @@ function Room3D({ adminView = false, onSummaryChange }) {
 
         <div className="editor-toolbar-group">
           <AuthBar />
-          {isAuthenticated && (
+          {canReport && (
             <button
               type="button"
               className="editor-btn editor-btn-primary"
@@ -712,7 +714,7 @@ function Room3D({ adminView = false, onSummaryChange }) {
                     {selectedIssue.assignedTeam && <>Team: {selectedIssue.assignedTeam}</>}
                     {selectedIssue.reportedBy && <> · Reported by: {selectedIssue.reportedBy}</>}
                   </div>
-                  {isAdmin && !selectedIssue.stay && (
+                  {canResolve && !selectedIssue.stay && (
                     <button
                       type="button"
                       className="editor-btn editor-btn-save"
@@ -728,7 +730,7 @@ function Room3D({ adminView = false, onSummaryChange }) {
                 <>
                   <div className="login-header">
                     <div className="inspector-title">{activeRoom.name}</div>
-                    {isAuthenticated && (
+                    {canReport && (
                       <button
                         type="button"
                         className="editor-btn editor-btn-primary"
@@ -771,7 +773,7 @@ function Room3D({ adminView = false, onSummaryChange }) {
                                 <code>{elapsed}</code>
                               </div>
                             </div>
-                            {isAdmin && !ticket.stay && (
+                            {canResolve && !ticket.stay && (
                               <button
                                 type="button"
                                 className="editor-btn editor-btn-save"

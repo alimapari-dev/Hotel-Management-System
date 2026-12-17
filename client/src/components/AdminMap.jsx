@@ -71,7 +71,7 @@ const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts
       return <button key={room._id} className={"map-tag" + (count ? " has-ticket" : "")} data-room={room._id} aria-pressed={room._id===activeId}
         ref={el=>{ if(el) tags.current.set(room._id,el); else tags.current.delete(room._id); }}
         title={room.name+" · "+(room.summaryType ? plural(room.roomCount,"room") : status.label)} onClick={()=>select(room._id)}>
-        <i style={{background:count ? "#ff5061" : room.summaryType ? "#69eccb" : status.color}}/>{floor==="all" && <small>F{room.floor}</small>}
+        <i style={{background:count ? "#ff5061" : room.summaryType ? "var(--champagne)" : status.color}}/>{floor==="all" && <small>F{room.floor}</small>}
         <span>{room.name}</span>{count>0 && <b>{count}</b>}
       </button>;
     })}
@@ -84,11 +84,11 @@ function MiniPlan({ layout, activeId, select }) {
     {layout.rooms.map(room => <g key={room._id} onClick={() => select(room._id)}>
       <title>{room.name}</title>
       <polygon points={room.points.map(p => p.x+","+p.y).join(" ")} vectorEffect="non-scaling-stroke"
-        fill={room._id===activeId ? "#21594b" : "#252b2d"} stroke={room._id===activeId ? "#71ffd0" : "#b5bfc0"}/>
+        fill={room._id===activeId ? "var(--forest)" : "var(--obsidian)"} stroke={room._id===activeId ? "var(--champagne)" : "var(--muted)"}/>
       {room.amenities?.map((a,i) => {
         const [w,d] = a.type==="bed" ? [1.6,2] : a.type==="TV" || a.type==="AC" ? [1,.24] : [.55,.55];
         return <rect key={i} x={a.x-w/2} y={a.y-d/2} width={w} height={d} rx=".06" fill="none" strokeWidth=".75"
-          stroke="#dfffeeab" vectorEffect="non-scaling-stroke" transform={`rotate(${a.rotation || 0} ${a.x} ${a.y})`}/>;
+          stroke="var(--text-2)" vectorEffect="non-scaling-stroke" transform={`rotate(${a.rotation || 0} ${a.x} ${a.y})`}/>;
       })}
     </g>)}
   </svg>;
@@ -119,7 +119,7 @@ function PropertyPanel({ building, list, alerts, inspect, canBuildStructure }) {
 
 export default function AdminMap({ dashboard, buildings, rooms, alerts, connected, error, loading, reload, activeId, select,
   changeStatus, updating, report, resolve, resolving, elapsed, reportForm }) {
-  const { canUpdateStatus, isAdmin, canBuildStructure } = useAuth();
+  const { canUpdateStatus, isAdmin, isStrictAdmin, canBuildStructure } = useAuth();
   const [params, setParams] = useSearchParams();
   const linkedRoom = rooms.find(r => r._id === params.get("roomId"));
 
@@ -214,7 +214,7 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
   return <section className={`hotel-map ${dashboard ? "" : "map-page"} ${expanded ? "expanded" : ""}`} aria-label="Live hotel map">
     <div className="map-head">
       <div>
-        <h1>{dashboard ? "Hotel overview" : "Live hotel map"}<small className={connected ? "online" : ""}>{connected ? "Live" : "Offline"}</small></h1>
+        <h1 aria-label={dashboard ? "Hotel overview" : undefined}>{!dashboard && "Live hotel map"}<small className={connected ? "online" : ""}>{connected ? "Live" : "Offline"}</small></h1>
         <p>{plural(count,"room")} · {overview ? plural(list.length,building ? "floor" : "building")
           : floor==="all" ? plural(floors.length,"floor") : "Floor "+floor}
           {total > 0 && <strong className="map-alert-total"> · {plural(total,"open ticket")}</strong>}
@@ -300,11 +300,11 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
           {!t.redacted && <small>{t.assignedTo?.name || t.assignedToName || "Unassigned"}</small>}
           <small>{t.status.replaceAll("_"," ")} · {elapsed(t)}</small>
           <small>{[t.category,t.severity,t.assignedTeam,t.escalated && "Escalated"].filter(Boolean).join(" · ")}</small>
-          {isAdmin && !t.stay && <button disabled={!!resolving} onClick={() => resolve(t._id)}>Resolve</button>}
+          {isAdmin && !isStrictAdmin && !t.stay && <button disabled={!!resolving} onClick={() => resolve(t._id)}>Resolve</button>}
         </div>)}
         <div className="room-buttons">
           <button onClick={() => setDetails(!details)}>{details ? "Overview" : "Details"}</button>
-          <button onClick={() => report(room._id)}><Ticket size={15}/>Raise ticket</button>
+          {!isStrictAdmin && <button onClick={() => report(room._id)}><Ticket size={15}/>Raise ticket</button>}
         </div>
       </aside>}
     </div>

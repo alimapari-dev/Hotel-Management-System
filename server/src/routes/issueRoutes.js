@@ -24,7 +24,7 @@ router.get("/", requireAuth, requireRole("admin", "frontdesk", "housekeeping", "
 router.post(
   "/",
   requireAuth,
-  requireRole("admin", "frontdesk", "housekeeping", "maintenance", "guest_stay"),
+  requireRole("super_admin", "frontdesk", "housekeeping", "maintenance", "guest_stay"),
   (req, res, next) => req.user.role === "guest_stay" ? next() : requireOperationsPermission("ops.tickets.update")(req, res, next),
   createOrUpdateIssue,
 );
@@ -40,7 +40,7 @@ router.patch(
 router.patch(
   "/:id/status",
   requireAuth,
-  requireRole("admin", "frontdesk", "housekeeping", "maintenance"),
+  requireRole("super_admin", "frontdesk", "housekeeping", "maintenance"),
   requireOperationsPermission("ops.tickets.update"),
   updateIssueStatus,
 );

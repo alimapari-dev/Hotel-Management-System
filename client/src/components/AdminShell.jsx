@@ -24,7 +24,7 @@ export default function AdminShell({ navItems, onLogout, title, subtitle, action
         <svg width="35" height="35" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
           <path d="M2 30V12L10 8v22zM14 30V6l8-4v28zM26 30V13l8 4v13z"/>
         </svg>
-        Grand Horizon
+        Hotel Overview
       </Link>
       <nav aria-label="Admin navigation" className={menu === "nav" ? "open" : ""}>
         {navItems.map(({ to, Icon, label }) => <NavLink key={to} to={to} title={label} onClick={() => setMenu("")}>

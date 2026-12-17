@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { createContext, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowLeftRight, ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, LogOut, Menu, Moon, Sun, X } from "lucide-react";
 import { useAuth } from "../utils/auth.jsx";
+
+export const AdminOverviewContext = createContext(null);
 
 const labels = {
   dashboard: "Dashboard", map: "Live map", tickets: "Tickets", staff: "Staff",
@@ -11,29 +13,55 @@ const labels = {
 export default function AdminShell({ navItems, onLogout, title, subtitle, actions, children }) {
   const { user, role, isSuperAdmin, homeRoute } = useAuth();
   const [menu, setMenu] = useState("");
+  const [overviewNode, setOverviewNode] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("hotel3d.adminTheme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("hotel3d.adminTheme", next);
+    } catch {
+      // The selected theme still works when browser storage is unavailable.
+    }
+  }
   const toggle = (name) => setMenu(menu === name ? "" : name);
   const initials = user.name?.split(/\s+/).slice(0, 2).map(word => word[0]).join("") || "GH";
 
-  return <div className="portal-shell portal-admin">
+  return <AdminOverviewContext.Provider value={overviewNode}>
+  <div className="portal-shell portal-admin" data-theme={theme}>
     <header className="admin-bar" onKeyDown={e => e.key === "Escape" && setMenu("")}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(""); }}>
       <button className="admin-menu" onClick={() => toggle("nav")} aria-label="Navigation" aria-expanded={menu === "nav"}>
         {menu === "nav" ? <X /> : <Menu />}
       </button>
-      <Link className="admin-brand" to={isSuperAdmin ? "/admin/dashboard" : homeRoute}>
-        <svg width="35" height="35" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
-          <path d="M2 30V12L10 8v22zM14 30V6l8-4v28zM26 30V13l8 4v13z"/>
-        </svg>
-        Hotel Overview
-      </Link>
+      <div className="admin-overview-brand">
+        <div ref={setOverviewNode} className="admin-overview-summary" />
+        <Link className="admin-brand" to={isSuperAdmin ? "/admin/dashboard" : homeRoute}>
+          Hotel Overview
+        </Link>
+      </div>
       <nav aria-label="Admin navigation" className={menu === "nav" ? "open" : ""}>
         {navItems.map(({ to, Icon, label }) => <NavLink key={to} to={to} title={label} onClick={() => setMenu("")}>
           <Icon size={16}/>{labels[to.split("/").pop()]}
         </NavLink>)}
       </nav>
-      <button className="admin-account" onClick={() => toggle("account")} aria-label="Account menu" aria-expanded={menu === "account"}>
-        <span>{initials.toUpperCase()}</span><ChevronDown size={15}/>
-      </button>
+      <div className="admin-header-controls">
+        <button type="button" className="admin-theme-toggle" onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+          {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+        <button className="admin-account" onClick={() => toggle("account")} aria-label="Account menu" aria-expanded={menu === "account"}>
+          <span>{initials.toUpperCase()}</span><ChevronDown size={15}/>
+        </button>
+      </div>
       {menu === "account" && <div className="admin-popover">
         <strong>{user.name}</strong><small>{role.replaceAll("_", " ")}</small>
         {isSuperAdmin && <Link to="/super-admin/dashboard"><ArrowLeftRight size={16}/>Owner console</Link>}
@@ -49,5 +77,6 @@ export default function AdminShell({ navItems, onLogout, title, subtitle, action
       </header>}
       <div className="workspace-content">{children}</div>
     </div>
-  </div>;
+  </div>
+  </AdminOverviewContext.Provider>;
 }

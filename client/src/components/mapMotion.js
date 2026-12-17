@@ -174,7 +174,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
   function zoom(factor,x=0,y=0) { zoomAt(goal,factor,x,y); schedule(); }
   function rotate(amount) { spin=0; goal.yaw+=amount; schedule(); }
   function wheel(event) {
-    if (!event.ctrlKey && document.activeElement!==canvas && !canvas.closest(".expanded")) return;
+    if (!event.ctrlKey && !event.metaKey) return;
     cancelFlight();
     event.preventDefault();
     const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
@@ -182,6 +182,7 @@ export function mapMotion(canvas, tags, plan, fallback, onLost, inspect, onWideC
     zoom(Math.exp(-clamp(delta,-180,180)*(event.ctrlKey ? .006 : .0016)),event.clientX-rect.left-width/2,event.clientY-rect.top-height/2);
   }
   function down(e) {
+    if (e.pointerType === "touch" && !canvas.closest(".expanded")) return;
     if (pointers.size>=2) return;
     cancelFlight();
     const label=e.target.closest(".map-tag")?.dataset.room;

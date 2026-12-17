@@ -1,4 +1,6 @@
-import { Component, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AdminOverviewContext } from "./AdminShell.jsx";
+import { Component, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Box, Building2, ChevronDown, ChevronLeft, ChevronRight, Layers, Maximize2, Minimize2,
@@ -61,7 +63,7 @@ const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts
   return <div className={layout.stacked ? "glass-viewport stacked" : "glass-viewport"}>
     <div className="map-grid" aria-hidden="true"><div/></div>
     <canvas key={plan?"plan":fallback?"canvas":"gpu"} ref={canvas} tabIndex={0}
-      aria-label="Hotel map. Arrow keys move the camera, plus and minus zoom, Home resets the view."
+      aria-label="Hotel map. Drag to rotate. Hold Ctrl or Command and scroll to zoom. Arrow keys move the camera, plus and minus zoom, Home resets the view."
       onContextMenu={e=>e.preventDefault()}/>
     {layout.overview && layout.rooms.map(room=>alerts.get(room._id)?.length > 0 &&
       <div key={room._id} className="property-pulse" data-block={room._id} aria-hidden="true"/>)}
@@ -71,7 +73,7 @@ const MapViewport = memo(function MapViewport({ layout, activeId, select, alerts
       return <button key={room._id} className={"map-tag" + (count ? " has-ticket" : "")} data-room={room._id} aria-pressed={room._id===activeId}
         ref={el=>{ if(el) tags.current.set(room._id,el); else tags.current.delete(room._id); }}
         title={room.name+" · "+(room.summaryType ? plural(room.roomCount,"room") : status.label)} onClick={()=>select(room._id)}>
-        <i style={{background:count ? "#ff5061" : room.summaryType ? "var(--champagne)" : status.color}}/>{floor==="all" && <small>F{room.floor}</small>}
+        <i style={{background:count ? "#ff5061" : room.summaryType ? "#69eccb" : status.color}}/>{floor==="all" && <small>F{room.floor}</small>}
         <span>{room.name}</span>{count>0 && <b>{count}</b>}
       </button>;
     })}
@@ -84,11 +86,11 @@ function MiniPlan({ layout, activeId, select }) {
     {layout.rooms.map(room => <g key={room._id} onClick={() => select(room._id)}>
       <title>{room.name}</title>
       <polygon points={room.points.map(p => p.x+","+p.y).join(" ")} vectorEffect="non-scaling-stroke"
-        fill={room._id===activeId ? "var(--forest)" : "var(--obsidian)"} stroke={room._id===activeId ? "var(--champagne)" : "var(--muted)"}/>
+        fill={room._id===activeId ? "#21594b" : "#252b2d"} stroke={room._id===activeId ? "#71ffd0" : "#b5bfc0"}/>
       {room.amenities?.map((a,i) => {
         const [w,d] = a.type==="bed" ? [1.6,2] : a.type==="TV" || a.type==="AC" ? [1,.24] : [.55,.55];
         return <rect key={i} x={a.x-w/2} y={a.y-d/2} width={w} height={d} rx=".06" fill="none" strokeWidth=".75"
-          stroke="var(--text-2)" vectorEffect="non-scaling-stroke" transform={`rotate(${a.rotation || 0} ${a.x} ${a.y})`}/>;
+          stroke="#dfffeeab" vectorEffect="non-scaling-stroke" transform={`rotate(${a.rotation || 0} ${a.x} ${a.y})`}/>;
       })}
     </g>)}
   </svg>;
@@ -120,6 +122,7 @@ function PropertyPanel({ building, list, alerts, inspect, canBuildStructure }) {
 export default function AdminMap({ dashboard, buildings, rooms, alerts, connected, error, loading, reload, activeId, select,
   changeStatus, updating, report, resolve, resolving, elapsed, reportForm }) {
   const { canUpdateStatus, isAdmin, isStrictAdmin, canBuildStructure } = useAuth();
+  const overviewNode = useContext(AdminOverviewContext);
   const [params, setParams] = useSearchParams();
   const linkedRoom = rooms.find(r => r._id === params.get("roomId"));
 
@@ -211,8 +214,7 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
   const status = getRoomStatusMeta(room?.status);
   const count = overview ? list.reduce((n,b)=>n+b.roomCount,0) : list.filter(r => r.kind !== "corridor").length;
   const total = list.reduce((n,b)=>n+(markers.get(b._id)?.length || 0),0);
-  return <section className={`hotel-map ${dashboard ? "" : "map-page"} ${expanded ? "expanded" : ""}`} aria-label="Live hotel map">
-    <div className="map-head">
+  const summary = (
       <div>
         <h1 aria-label={dashboard ? "Hotel overview" : undefined}>{!dashboard && "Live hotel map"}<small className={connected ? "online" : ""}>{connected ? "Live" : "Offline"}</small></h1>
         <p>{plural(count,"room")} · {overview ? plural(list.length,building ? "floor" : "building")
@@ -221,6 +223,10 @@ export default function AdminMap({ dashboard, buildings, rooms, alerts, connecte
           {inside ? <span> · Interior</span> : closeUp ? <span> · Room close-up</span> : !overview && (layout.schematic ? <span title="Rooms are arranged for visibility without changing their coordinates."> · Schematic layout</span>
             : !plan && list.length > 1 && <span title="Rooms are spaced for visibility."> · Spaced view</span>)}</p>
       </div>
+  );
+  return <section className={`hotel-map ${dashboard ? "" : "map-page"} ${expanded ? "expanded" : ""}`} aria-label="Live hotel map">
+    <div className="map-head">
+      {dashboard && !expanded && overviewNode ? createPortal(summary, overviewNode) : summary}
       <div className="map-filters property-filters">
         {building && <button type="button" className="property-back" aria-label={overview ? "Back to buildings" : "Back to floors"}
           title={overview ? "Back to buildings" : "Back to floors"} onClick={()=>navigateMap(overview ? null : building._id)}>
